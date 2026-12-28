@@ -57,3 +57,41 @@ ADRs in `docs/adr/`: 0001 SQLite-WAL checkpointing · 0002 HITL tokens + audit �
 + `asyncio.gather` over `TaskGroup` · 0005 cost idempotency · 0006 API versioning +
 generated types. Each Phase below maps to gap IDs above; `docs/EVIDENCE.md`
 records the before/after proof per gap.
+
+---
+
+## 2026 enterprise makeover audit (Phase 0, second pass)
+
+Baseline after the control-plane refactor (commits `1a7b604`..`7de332c`), verified by
+running the suites before any makeover code was written:
+
+```
+$ python -m pytest backend/tests
+49 passed, 1 warning in 6.33s
+$ grep -rnE "#[0-9a-fA-F]{6}" frontend/src --include="*.tsx" | grep -v ".test." | wc -l
+22        # ad-hoc hex colors in components — no design tokens exist
+$ wc -l frontend/src/App.tsx backend/main.py
+  729 frontend/src/App.tsx      # monolith: demo engine + live SSE + layout in one file
+  488 backend/main.py           # monolith: settings-from-env scattered, routes, SSE, logging
+```
+
+Ranked gaps against the enterprise-makeover mission (correctness/security first):
+
+| # | Gap | Evidence |
+|---|---|---|
+| M1 | **No authentication or authorization.** Anyone who can reach the API can create runs, approve gates (token is broadcast over SSE), and cancel runs. CORS defaults to `*`. | `backend/main.py` (no auth dependency anywhere) |
+| M2 | **No rate limiting, no idempotency keys** on run creation — a retried POST creates a duplicate paid run. | `POST /v1/runs` handler |
+| M3 | **No metrics/traces.** Observability stops at JSON logs; no `/metrics`, no OpenTelemetry, despite cost/latency being core KPIs. | `backend/main.py` |
+| M4 | **Monoliths**: `main.py` mixes settings, logging, workflows, schemas, SSE fan-out and routes; `App.tsx` mixes demo simulation engine, live SSE handling and layout. No domain/api/settings layering, module-level env reads. | file sizes above |
+| M5 | **Schema owned by `CREATE TABLE IF NOT EXISTS` in code** — no migrations tool (Alembic), no Postgres option, no repository abstraction. | `backend/engine/state_store.py:24+` |
+| M6 | **Frontend has no design system**: 22 hard-coded hex values in components, no tokens, no light theme, Tailwind palette classes used ad hoc. Custom SVG DAG (no animated edges, no zoom/pan) instead of a scene-graph renderer. | `WorkflowDAGView.tsx:21-34` |
+| M7 | **Layout is a single column**: no run-history rail, no heatmap, no inspector tabs (waterfall/payload/cost), no command palette, no toasts, no skeletons. `App.tsx` at 729 lines blocks reuse/testing of stream logic (no hooks, no hook tests). | `App.tsx` |
+| M8 | **Demo Mode covers 2 scenarios** (diligence, support triage) and only the happy path + one flaky retry; no rejection or gate-expiry story, no incident/vendor scenarios. | `demoTraces.ts` (2 workflows) |
+| M9 | **Measurement suite incomplete**: benchmark exists (N=30 + JSON), but no cost waterfall, no load/latency-percentile chart, no animated DAG SVG, screenshots dark-theme only, no `benchmarks/results.json` at the conventional path. | `scripts/`, `docs/assets/` |
+| M10 | **Ops gaps**: CI is single-version (no Python 3.11/3.12 × Node 20/22 matrix), no CodeQL, no SBOM, no release-please/GHCR pipeline, no compose `observability` profile, containers not read-only-rootfs, no SECURITY.md/CODE_OF_CONDUCT/templates/CODEOWNERS/RUNBOOK. | `.github/`, `docker-compose.yml` |
+| M11 | **README v2 is solid but not flagship-grade**: no self-hosted hero banner, no theme-adaptive hero `<picture>`, no capability cards, no animated DAG asset, trade-offs not linked per-row to ADRs, no `<details>` depth sections, no roadmap. | `README.md` |
+
+Decisions for M1–M11 are recorded in ADR-0007…0012. Implementation phases map to the
+makeover mission's Phase 1 (backend layers/auth/observability), Phase 2 (design system +
+xyflow UI), Phase 3 (measurement suite), Phase 4 (README), Phase 5 (ops/supply chain);
+`docs/EVIDENCE.md` gains a matching makeover section with before/after proof.
