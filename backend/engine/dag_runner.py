@@ -40,7 +40,10 @@ from dataclasses import dataclass, field
 from enum import StrEnum
 from typing import Any
 
+from backend.domain.models import DAGNode
+
 from .cost_tracker import CostTracker
+from .repository import RunRepository
 from .state_store import StateStore
 
 LOGGER = logging.getLogger("warpspeed.dag_runner")
@@ -67,34 +70,6 @@ class StepStatus(StrEnum):
     AWAITING_APPROVAL = "awaiting_approval"
     REJECTED = "rejected"
     CANCELLED = "cancelled"
-
-
-@dataclass
-class DAGNode:
-    id: str
-    agent: str
-    task: str
-    depends_on: list[str] = field(default_factory=list)
-    model: str = "gpt-4o-mini"
-    requires_approval: bool = False
-    max_retries: int = 2
-    approx_input_tokens: int = 1200
-    approx_output_tokens: int = 600
-    latency_ms: int = 900
-    timeout_s: float | None = None  # per-attempt timeout; None = runner default
-    approval_expiry_s: float | None = None  # gate TTL; None = no expiry
-
-    def to_dict(self) -> dict[str, Any]:
-        return {
-            "id": self.id, "agent": self.agent, "task": self.task,
-            "depends_on": list(self.depends_on), "model": self.model,
-            "requires_approval": self.requires_approval,
-            "max_retries": self.max_retries, "timeout_s": self.timeout_s,
-            "approval_expiry_s": self.approval_expiry_s,
-            "approx_input_tokens": self.approx_input_tokens,
-            "approx_output_tokens": self.approx_output_tokens,
-            "latency_ms": self.latency_ms,
-        }
 
 
 @dataclass
@@ -175,7 +150,7 @@ class DAGRunner:
         self,
         nodes: list[DAGNode],
         step_fn: StepFn | None = None,
-        state_store: StateStore | None = None,
+        state_store: RunRepository | None = None,
         cost_tracker: CostTracker | None = None,
         max_workers: int = 8,
         retry_delay_s: float = 0.05,

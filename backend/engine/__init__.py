@@ -1,9 +1,10 @@
 """WarpSpeed Agent Dashboard — orchestration engine package."""
 
+from backend.domain.models import DAGNode
+
 from .cost_tracker import AttemptCost, CostTracker, StepCost
 from .dag_runner import (
     DAGCycleError,
-    DAGNode,
     DAGRunner,
     GateError,
     StepResult,

@@ -8,7 +8,7 @@ RUN groupadd -r appuser && useradd -r -g appuser -u 10001 appuser \
     && mkdir -p /data && chown appuser:appuser /data
 
 # Runtime deps only (dev/test tooling lives in backend/requirements.txt)
-RUN pip install "fastapi>=0.110,<1" "uvicorn[standard]>=0.29,<1" "pydantic>=2.6,<3"
+RUN pip install "fastapi>=0.110,<1" "uvicorn[standard]>=0.29,<1" "pydantic>=2.6,<3" "pydantic-settings>=2.2,<3" "prometheus_client>=0.20,<1"
 
 COPY --chown=appuser:appuser backend ./backend
 COPY --chown=appuser:appuser scripts ./scripts

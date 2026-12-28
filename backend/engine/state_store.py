@@ -74,6 +74,12 @@ CREATE TABLE IF NOT EXISTS audit_log (
 );
 CREATE INDEX IF NOT EXISTS idx_events_run_seq ON events(run_id, seq);
 CREATE INDEX IF NOT EXISTS idx_audit_run ON audit_log(run_id, id);
+CREATE TABLE IF NOT EXISTS idempotency_keys (
+    key TEXT PRIMARY KEY,
+    run_id TEXT NOT NULL,
+    workflow_id TEXT NOT NULL DEFAULT '',
+    created_at REAL NOT NULL
+);
 """
 
 
@@ -262,7 +268,7 @@ class StateStore:
 
     # -- gates (ADR-0002) ---------------------------------------------------
     def get_or_create_gate(self, run_id: str, step_id: str, token: str,
-                           expires_at: float | None) -> dict[str, Any]:
+                           expires_at: float | None = None) -> dict[str, Any]:
         """Return the pending gate for (run, step), creating it if needed.
 
         A pending, unexpired gate is reused verbatim — this is what makes a
@@ -372,3 +378,22 @@ class StateStore:
                 "SELECT * FROM audit_log WHERE run_id=? ORDER BY id", (run_id,)
             ).fetchall()
         return [dict(r) for r in rows]
+
+    # -- idempotency (ADR-0009) ----------------------------------------------
+    def get_idempotent_run(self, key: str) -> str | None:
+        """Return the run_id previously created for this idempotency key."""
+        with self._lock:
+            row = self._conn.execute(
+                "SELECT run_id FROM idempotency_keys WHERE key=?", (key,)
+            ).fetchone()
+        return str(row["run_id"]) if row is not None else None
+
+    def record_idempotency_key(self, key: str, run_id: str, workflow_id: str = "") -> bool:
+        """Claim an idempotency key. False if it was already claimed (race lost)."""
+        with self._lock, self._conn:
+            cur = self._conn.execute(
+                "INSERT OR IGNORE INTO idempotency_keys(key, run_id, workflow_id, created_at)"
+                " VALUES(?,?,?,?)",
+                (key, run_id, workflow_id, time.time()),
+            )
+            return cur.rowcount == 1

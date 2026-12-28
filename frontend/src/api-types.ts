@@ -1,10 +1,11 @@
 /**
  * GENERATED from docs/openapi.json by scripts/gen_frontend_types.py — do not edit.
- * CI regenerates and fails on diff (ADR-0006). OpenAPI version: 3.1.0, API 2.0.0.
+ * CI regenerates and fails on diff (ADR-0006). OpenAPI version: 3.1.0, API 2.1.0.
  */
 
 export interface RunCreate {
   auto_approve?: boolean;
+  idempotency_key?: string;
   steps?: Record<string, unknown>[];
   workflow_id?: string;
 }
