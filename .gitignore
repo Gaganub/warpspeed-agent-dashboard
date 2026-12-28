@@ -1,0 +1,24 @@
+# dependencies
+node_modules/
+frontend/node_modules/
+
+# builds
+dist/
+frontend/dist/
+__pycache__/
+*.pyc
+.pytest_cache/
+.venv/
+venv/
+
+# misc
+.DS_Store
+*.log
+.env
+.env.local
+checkpoints.json
+backend/checkpoints.json
+.playwright-cli/
+.cache/
+
+*.tsbuildinfo
