@@ -1,17 +1,30 @@
 """WarpSpeed Agent Dashboard — orchestration engine package."""
 
-from .dag_runner import DAGRunner, DAGNode, DAGCycleError, StepResult, StepStatus
-from .state_store import StateStore, Checkpoint
-from .cost_tracker import CostTracker, StepCost
+from .cost_tracker import AttemptCost, CostTracker, StepCost
+from .dag_runner import (
+    DAGCycleError,
+    DAGNode,
+    DAGRunner,
+    GateError,
+    StepResult,
+    StepStatus,
+    parallel_lower_bound_ms,
+    sequential_baseline_ms,
+)
+from .state_store import Checkpoint, StateStore
 
 __all__ = [
-    "DAGRunner",
-    "DAGNode",
-    "DAGCycleError",
-    "StepResult",
-    "StepStatus",
-    "StateStore",
-    "Checkpoint",
+    "AttemptCost",
     "CostTracker",
     "StepCost",
+    "DAGCycleError",
+    "DAGNode",
+    "DAGRunner",
+    "GateError",
+    "StepResult",
+    "StepStatus",
+    "parallel_lower_bound_ms",
+    "sequential_baseline_ms",
+    "Checkpoint",
+    "StateStore",
 ]
