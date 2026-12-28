@@ -10,6 +10,7 @@ export default defineConfig({
     proxy: {
       // Backend API (docker-compose / local uvicorn). Demo Mode needs none of this.
       '/api': { target: 'http://localhost:8000', changeOrigin: true },
+      '/v1': { target: 'http://localhost:8000', changeOrigin: true },
       '/health': { target: 'http://localhost:8000', changeOrigin: true },
     },
   },

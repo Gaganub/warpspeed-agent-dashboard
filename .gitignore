@@ -22,3 +22,15 @@ backend/checkpoints.json
 .cache/
 
 *.tsbuildinfo
+
+frontend/test-results/
+frontend/coverage/
+.hypothesis/
+state.db*
+backend/state.db*
+*.db
+*.db-wal
+*.db-shm
+
+.coverage
+coverage.xml

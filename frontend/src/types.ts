@@ -1,11 +1,14 @@
+/**
+ * UI-layer types. Contract types (RunCreate, ApprovalRequest, ApiStepEvent)
+ * are GENERATED from docs/openapi.json — see src/api-types.ts (ADR-0006).
+ * This module only adds dashboard-internal state shapes on top.
+ */
+import type { ApiStepEvent } from './api-types';
+
+export type { ApiStepEvent, ApprovalRequest, RunCreate } from './api-types';
+
 export type StepStatus =
-  | 'pending'
-  | 'running'
-  | 'completed'
-  | 'failed'
-  | 'skipped'
-  | 'awaiting_approval'
-  | 'rejected';
+  'pending' | 'running' | 'completed' | 'failed' | 'skipped' | 'awaiting_approval' | 'rejected' | 'cancelled';
 
 export interface WorkflowStep {
   id: string;
@@ -15,6 +18,8 @@ export interface WorkflowStep {
   model: string;
   requires_approval?: boolean;
   max_retries?: number;
+  timeout_s?: number | null;
+  approval_expiry_s?: number | null;
   approx_input_tokens: number;
   approx_output_tokens: number;
   latency_ms: number;
@@ -40,21 +45,12 @@ export interface StepState {
   usd?: number;
 }
 
-export interface TraceEvent {
-  type: string;
-  step_id?: string;
-  agent?: string;
-  task?: string;
-  model?: string;
-  latency_ms?: number;
-  tokens?: number;
-  est_tokens?: number;
-  attempts?: number;
-  error?: string;
-  output?: Record<string, unknown>;
-  payload?: Record<string, unknown>;
-  ts?: number;
-  message?: string;
+/** Trace events are the generated API event type plus UI tolerance for extras. */
+export interface TraceEvent extends ApiStepEvent {
+  /** demo-mode-only fields */
+  reason?: string;
+  wall_ms?: number;
+  status_counts?: Record<string, number>;
 }
 
 export const MODEL_PRICES: Record<string, { input: number; output: number }> = {
@@ -68,7 +64,9 @@ export const MODEL_PRICES: Record<string, { input: number; output: number }> = {
 
 export function stepCostUsd(step: WorkflowStep): number {
   const p = MODEL_PRICES[step.model] ?? MODEL_PRICES.tool;
-  return (step.approx_input_tokens / 1_000_000) * p.input + (step.approx_output_tokens / 1_000_000) * p.output;
+  return (
+    (step.approx_input_tokens / 1_000_000) * p.input + (step.approx_output_tokens / 1_000_000) * p.output
+  );
 }
 
 export function fmtInt(n: number): string {
