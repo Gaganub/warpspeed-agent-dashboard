@@ -1,5 +1,5 @@
 # syntax=docker/dockerfile:1
-FROM python:3.11.7-slim-bookworm AS runtime
+FROM python:3.15.3-slim-bookworm AS runtime
 
 ENV PYTHONUNBUFFERED=1 PIP_NO_CACHE_DIR=1 PYTHONDONTWRITEBYTECODE=1
 WORKDIR /app
