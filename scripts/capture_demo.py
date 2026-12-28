@@ -60,14 +60,15 @@ def main() -> int:
         page.screenshot(path=str(overview))
         print(f"Wrote {overview}")
 
-        # 2) Trace inspector + HITL gate: fast-forward to the approval gate.
-        # The demo auto-runs and pauses at the Risk Agent gate (~3-4s in).
+        # 2) Trace inspector + HITL gate: the demo auto-runs and pauses at the
+        # Risk Agent gate. Wait on the dialog ROLE — a text search would match
+        # the DAG footer ("…= human-in-the-loop approval gate") immediately.
         try:
-            page.wait_for_selector("text=Human-in-the-Loop Approval Gate", timeout=20_000)
+            page.get_by_role("dialog", name="Human approval gate").wait_for(state="visible", timeout=20_000)
         except Exception:
             # Fallback: reload and wait again
             page.reload(wait_until="networkidle")
-            page.wait_for_selector("text=Human-in-the-Loop Approval Gate", timeout=25_000)
+            page.get_by_role("dialog", name="Human approval gate").wait_for(state="visible", timeout=25_000)
         page.wait_for_timeout(600)
         page.screenshot(path=str(inspector))
         print(f"Wrote {inspector}")
