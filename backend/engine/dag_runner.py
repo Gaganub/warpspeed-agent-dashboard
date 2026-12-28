@@ -305,6 +305,14 @@ class DAGRunner:
 
     async def _wait_gate(self, node: DAGNode) -> str:
         """Present (or re-present after restart) a gate; returns the decision."""
+        # A decision recorded while no runner was live (e.g. operator decided
+        # after a restart, before resume) is honoured without re-presenting.
+        prior = self.state_store.get_gate(self.run_id, node.id)
+        if prior is not None and prior["status"] == "decided":
+            decided = str(prior["decision"])
+            self._emit({"type": "approval_granted" if decided == "approve" else "step_rejected",
+                        "step_id": node.id, "decision": decided, "resumed_decision": True})
+            return "approve" if decided == "approve" else "reject"
         expiry = node.approval_expiry_s
         expires_at = (time.time() + expiry) if expiry is not None else None
         row = self.state_store.get_or_create_gate(
