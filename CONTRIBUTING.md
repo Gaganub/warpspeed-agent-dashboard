@@ -1,5 +1,14 @@
 # Contributing
 
+```
+ __        ___            ____                    _
+ \ \      / / |__   ___  / ___| _ __   __ _  ___| | _____
+  \ \ /\ / /| '_ \ / _ \ \___ \| '_ \ / _` |/ __| |/ / _ \
+   \ V  V / | |_) |  __/  ___) | |_) | (_| | (__|   <  __/
+    \_/\_/  |_.__/ \___| |____/| .__/ \__,_|\___|_|\_\___|
+                               |_|
+```
+
 Origin: built for **Lightspeed India Warpspeed '25**; v2 refactored to
 control-plane-grade (see `docs/AUDIT.md` → `docs/adr/` → `docs/EVIDENCE.md`).
 
