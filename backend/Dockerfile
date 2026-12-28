@@ -1,7 +1,7 @@
 # syntax=docker/dockerfile:1
 FROM python:3.11.7-slim-bookworm AS runtime
 
-ENV PYTHONUNBUFFERED=1 PIP_NO_CACHE_DIR=1
+ENV PYTHONUNBUFFERED=1 PIP_NO_CACHE_DIR=1 PYTHONDONTWRITEBYTECODE=1
 WORKDIR /app
 
 RUN groupadd -r appuser && useradd -r -g appuser -u 10001 appuser \

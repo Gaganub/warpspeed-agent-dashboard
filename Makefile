@@ -1,4 +1,4 @@
-.PHONY: dev dev-backend dev-frontend test lint bench shots badge compose-up compose-down openapi types clean
+.PHONY: dev dev-backend dev-frontend test lint bench shots badge compose-up compose-down openapi types clean hexgate assets
 
 dev: ## both servers (backend :8000, frontend :5173)
 	@trap 'kill 0' EXIT INT TERM; \
@@ -15,10 +15,23 @@ test: ## pytest (coverage >=90% gate) + vitest
 	python3 -m pytest backend/tests -q --cov=backend --cov-fail-under=90
 	cd frontend && npm run test
 
-lint: ## ruff + mypy strict + tsc + eslint + prettier
+lint: ## ruff + mypy strict + tsc + eslint + prettier + hex-gate
 	ruff check backend scripts
-	mypy backend/engine backend/main.py
+	mypy backend
 	cd frontend && npm run typecheck && npm run lint && npm run format:check
+	$(MAKE) hexgate
+
+hexgate: ## fail on raw hex colors in frontend/src (design tokens only, ADR-0011)
+	@if grep -rnE '#[0-9a-fA-F]{6}' frontend/src --include='*.ts' --include='*.tsx' | grep -vE '\.test\.(ts|tsx):|test/setup\.ts' | grep . ; then \
+		echo "raw hex in frontend/src — use frontend/src/design/tokens.css"; exit 1; \
+	else echo "hex-gate clean (design tokens only)"; fi
+
+assets: ## redraw charts/SVGs from committed JSON+data (no re-benchmark, no servers)
+	python3 scripts/make_banner.py
+	python3 scripts/make_dag_svg.py
+	python3 scripts/make_load_chart.py
+	python3 scripts/make_cost_chart.py
+	python3 scripts/benchmark_dag.py --from-json
 
 bench: ## 30-trial benchmark -> chart + results JSON (committed artifacts)
 	python3 scripts/benchmark_dag.py

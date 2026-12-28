@@ -1,0 +1,37 @@
+name: Bug report
+description: Something broke — engine, API, or dashboard
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting. Please use **synthetic data only** — never paste
+        real API keys, tokens, or personal payloads.
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+      description: Observed behavior, expected behavior, and the exact steps to reproduce.
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs / traces (redacted)
+      description: >
+        Structured log lines, curl commands, or the offending SSE events.
+        Redact any secrets first.
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area
+      options:
+        - Backend engine (scheduling, checkpoints, gates, cost)
+        - API / SSE streaming
+        - Frontend dashboard
+        - Docker / CI / docs
+  - type: input
+    id: version
+    attributes:
+      label: Version / commit
+      description: e.g. branch name + `git rev-parse --short HEAD`; Python and Node versions.

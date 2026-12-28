@@ -15,6 +15,43 @@ Playwright installs.
 
 ---
 
+## Makeover (v3) — Phases 0–5, enterprise-grade pass
+
+The makeover was scoped by a second audit pass in `docs/AUDIT.md` (gaps M1–M11,
+commit `965b5c0`) with decisions ADR-0007…0011. DoD → command → actual output:
+
+| DoD item | Command | Output (trimmed, actual) |
+|---|---|---|
+| Layered backend, no module-level mutable state, composition-only `main.py` | `mypy backend` · `ruff check backend scripts` | `Success: no issues found in 17 source files` · `All checks passed!` |
+| Auth roles, rate limit, idempotency, metrics/OTel (Phase 1, `8a1c4be`) | `python3 -m pytest backend/tests -q` | 60 passed (incl. `test_security_observability.py`: viewer `403`, operator ok, bucket `429`, `Idempotency-Key` replay `200` same run, `/metrics` series) |
+| Alembic from day one; Postgres deferred honestly (ADR-0008) | scratch-SQLite `alembic upgrade head` (Phase 1) | 6 tables + 2 indexes created; PG URL raises named `NotImplementedError` |
+| Design tokens, both themes, zero raw hex in components (Phase 2, `0bf967a`) | `make hexgate` | `hex-gate clean (design tokens only)` (was 22 ad-hoc hex at audit) |
+| Frontend gates | `npx tsc --noEmit` · `npx eslint src` · `npx prettier --check` · `npm test` · `npm run build` | all clean; Vitest **21 passed (7 files)**; build `460.41 kB JS / 152.76 kB gzip` |
+| Playwright e2e + axe both themes | `npx playwright test` (sandbox Chromium) | **5 passed** (demo approve, demo reject, ⌘K palette, axe dark, axe light), **1 skipped** (recovery spec env-gated, see F10) |
+| Kill/restart recovery through real processes | Phase-2 probe script against two sequential uvicorn processes | `SIGKILLed mid-gate → gates after restart: [('risk','pending')] → approve: stored → resume: 202 → final status: completed, checkpoints: 6, audit row with payload hash` |
+| Benchmark N=30 median/IQR + canonical raw JSON (Phase 3, `cda8613`) | `python3 scripts/benchmark_dag.py` | 3-step 1.00× (203.7/203.6ms) · 5-step 1.75× (400.2/228.1) · 8-step 2.97× (784.9/264.4) · 12-step **3.63×** (1466.2/404.2, ceiling 4.74×); `benchmarks/results.json` == `docs/assets/dag_benchmark_results.json` |
+| Load percentiles 1/10/50 concurrent | `python3 scripts/load_test.py` | 1: p50 3125ms · 10: p50 3164 p95 3169 p99 3169 · 50: p50 5572 p95 7805 p99 8002 (no failures) |
+| Cost waterfall == committed total | `python3 scripts/make_cost_chart.py` | `committed $0.16993 across 6 steps` (chart asserts sum == run total; 39,300 tokens) |
+| Animated DAG SVG from workflow data | `python3 scripts/make_dag_svg.py` | `critical 8800ms, sequential 13600ms, 1.55x, cycle 7.9s`; SMIL frames verified mid-run vs late-run by screenshot |
+| Screenshots 1440×900 @2x both themes | `python3 scripts/capture_demo.py` | 4 PNGs at 2880×1800 (overview + gate, dark + light), visually verified |
+| demo.gif ≤15s, <5MB | `python3 scripts/make_demo_gif.py` | `13 frames, 1519 KiB, approved=True` (≈6.5s at 500ms/frame) |
+| Charts 300 DPI unified theme | PIL size/dpi probe | `3000x1680 @ 299.9994 dpi` (load/cost), `3300x1680` (speedup) |
+| README flagship assets + link-clean (Phase 4) | local-link extractor over `README.md` | 49 local links, **0 missing**; banner.svg XML-valid, rendered and eyeballed |
+| Ops: CI matrix, CodeQL, SBOM, release/GHCR, observability profile (Phase 5) | `yaml.safe_load` over all workflows/compose/templates · `make assets` | all YAML parses; `make assets` redraw is byte-identical for charts/SVGs; hex-gate clean; **Docker not run locally — see F9** |
+| Coverage badge honest | `pytest --cov=backend --cov-report=json:coverage.json` + `scripts/coverage_badge.py` | `TOTAL 95%` → badge regenerated at 95% |
+
+### Before → after (v3 column appended to the v2 table below)
+
+| Metric | v2 | v3 (this makeover) |
+|---|---|---|
+| Backend tests / coverage | 49 tests, 95% | **60 tests, 95%** (gate ≥90%) |
+| Frontend tests | 11 Vitest + 3 e2e, axe dark only | **21 Vitest + 5 Playwright + axe dark AND light** |
+| API surface | 23 OpenAPI paths, no auth | **26 paths, operator/viewer API keys, 429 bucket, persisted idempotency, `/metrics`, opt-in OTel** |
+| Workflows (Demo + Live) | 2 | **4** (diligence, support, incident-response, vendor-risk) |
+| Colors in components | ad-hoc hex/slate classes | **0 raw hex (CI/Make hex-gate), token-driven dark+light** |
+| Load evidence | none | **p50/p95/p99 at 1/10/50 concurrent via real HTTP API** |
+| Secrets in tree/history | none | **none** (unchanged; gitleaks full-history in CI) |
+
 ## Phase 0 — Audit & ADRs
 
 | DoD item | Artifact | Command | Output |
@@ -174,6 +211,24 @@ Commits: `755f2c2` (Phase 6a), Phase 6b (this file, README v2, regenerated visua
 - **F7 — Phase 6a broke `tsc`** (`process.env` in `vite.config.ts` without Node types).
   Fixed in 6b by adding `@types/node` devDependency; typecheck/lint/prettier/vitest/
   playwright all re-run green after the fix.
+- **F9 — Docker/compose not boot-tested in the authoring sandbox (still).** No Docker
+  binary exists here (`docker: command not found`), so Phase 5's read-only rootfs /
+  `cap_drop: ALL` / observability-profile compose changes are YAML-validated and
+  reviewed, but the live boot proof is again the CI `e2e` job (compose stack +
+  Playwright, now on node 20+22 matrix), which runs on GitHub after push. Watch that
+  job's first run after this merge — treat a red e2e/stray-container failure as a
+  Phase-5 follow-up, not a surprise.
+- **F10 — Recovery Playwright spec is env-gated locally.** `e2e/recovery.spec.ts`
+  shells out to `docker compose restart backend`, so it skips under `npm test`
+  sandbox runs (reported as the 1 skipped). The identical flow (SIGKILL mid-gate →
+  restart → same-token gate → `applied=stored` → resume → completed, audit hashed)
+  was proven against real uvicorn processes in Phase 2 (table above); the spec
+  itself runs in CI's compose job with `E2E_RESTART_BACKEND=1`.
+- **F11 — Chart PNGs are not byte-drift-gated in CI.** Matplotlib/Pillow PNG bytes
+  vary by library version, so the drift job byte-diffs only screenshots (same
+  Playwright Chromium line) and the deterministic SVGs, and guards charts via
+  JSON parity (`cmp benchmarks/results.json docs/assets/dag_benchmark_results.json`),
+  regeneration success, DPI/content asserts, and the benchmark threshold job.
 - **F8 — v1 benchmark figures (1.67×/2.80×) superseded.** They came from a single
   unstored run; v2 reports N=30 medians with committed raw JSON (3.63× widest). The old
   numbers are not reproducible and are no longer claimed.

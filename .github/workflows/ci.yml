@@ -10,22 +10,26 @@ permissions:
 
 jobs:
   backend:
-    name: Backend — ruff · mypy strict · pytest ≥90%
+    name: Backend — ruff · mypy strict · pytest ≥90% (py${{ matrix.python-version }})
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ["3.11", "3.12"]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
-          python-version: "3.11"
+          python-version: ${{ matrix.python-version }}
           cache: pip
       - name: Install dependencies
         run: |
           python -m pip install --upgrade pip
-          pip install fastapi "uvicorn[standard]" pydantic pytest pytest-cov httpx hypothesis ruff mypy matplotlib
+          pip install -r backend/requirements.txt pytest pytest-cov hypothesis ruff mypy
       - name: Ruff
         run: ruff check backend scripts
       - name: mypy (strict, pyproject.toml)
-        run: mypy backend/engine backend/main.py
+        run: mypy backend
       - name: Pytest with coverage gate (≥90%)
         run: python -m pytest backend/tests/ -q --cov=backend --cov-report=term-missing --cov-report=json:coverage.json --cov-fail-under=90
       - name: Coverage badge (artifact)
@@ -39,13 +43,17 @@ jobs:
           git diff --exit-code -- docs/openapi.json frontend/src/api-types.ts
 
   frontend:
-    name: Frontend — tsc · eslint · prettier · vitest · build
+    name: Frontend — tsc · eslint · prettier · vitest · build (node ${{ matrix.node-version }})
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        node-version: [20, 22]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: "20"
+          node-version: ${{ matrix.node-version }}
           cache: npm
           cache-dependency-path: frontend/package-lock.json
       - name: Install (frontend)
@@ -59,6 +67,8 @@ jobs:
         run: |
           npm run lint
           npm run format:check
+      - name: Hex gate — design tokens only (ADR-0011)
+        run: make hexgate
       - name: Vitest
         working-directory: frontend
         run: npm run test
@@ -73,13 +83,17 @@ jobs:
         run: npm audit --audit-level=high
 
   e2e:
-    name: E2E — Playwright vs docker compose stack (+axe)
+    name: E2E — Playwright vs docker compose stack (+axe, node ${{ matrix.node-version }})
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        node-version: [20, 22]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: "20"
+          node-version: ${{ matrix.node-version }}
           cache: npm
           cache-dependency-path: frontend/package-lock.json
       - name: Install (frontend)
@@ -125,7 +139,7 @@ jobs:
           cache-dependency-path: frontend/package-lock.json
       - name: Install toolchain
         run: |
-          pip install playwright
+          pip install playwright matplotlib Pillow
           python -m playwright install --with-deps chromium
       - name: Install + start frontend
         working-directory: frontend
@@ -139,7 +153,34 @@ jobs:
       - name: Regenerate screenshots + diff
         run: |
           python scripts/capture_demo.py --base-url http://localhost:5173
-          git diff --exit-code -- docs/assets/dashboard_overview.png docs/assets/trace_inspector.png
+          git diff --exit-code -- docs/assets/dashboard_overview.png docs/assets/dashboard_overview_light.png docs/assets/trace_inspector.png docs/assets/trace_inspector_light.png
+      - name: Regenerate deterministic SVGs + diff
+        run: |
+          python scripts/make_banner.py
+          python scripts/make_dag_svg.py
+          git diff --exit-code -- docs/assets/banner.svg docs/assets/dag_execution.svg
+      # PNG chart bytes vary with matplotlib/Pillow versions, so charts are
+      # guarded by (a) JSON parity below, (b) the benchmark threshold job,
+      # and (c) regeneration success + content checks here — not byte-diff.
+      - name: Regenerate charts + GIF, verify content
+        run: |
+          python scripts/make_load_chart.py
+          python scripts/make_cost_chart.py
+          python scripts/benchmark_dag.py --from-json
+          python scripts/make_demo_gif.py --base-url http://localhost:5173
+          cmp benchmarks/results.json docs/assets/dag_benchmark_results.json
+          python -c "
+          from PIL import Image
+          import os
+          gif = Image.open('docs/assets/demo.gif')
+          secs = gif.n_frames * gif.info.get('duration', 500) / 1000
+          assert secs <= 15, f'gif too long: {secs}s'
+          assert os.path.getsize('docs/assets/demo.gif') < 5_000_000, 'gif over 5MB'
+          for f in ['dag_parallel_speedup.png', 'cost_waterfall.png', 'latency_percentiles.png']:
+              im = Image.open(f'docs/assets/{f}')
+              assert im.info.get('dpi', (0,))[0] >= 290, f'{f} not ~300 DPI: {im.info.get('dpi')}'
+          print(f'gif {secs:.1f}s OK; charts ~300 DPI OK')
+          "
 
   benchmark-guard:
     name: Benchmark guard — median speedup threshold
@@ -154,7 +195,7 @@ jobs:
         run: python scripts/benchmark_dag.py --trials 7 --check
 
   security:
-    name: Security — gitleaks (full history) + pip-audit
+    name: Security — gitleaks (full history) + pip-audit + SBOM
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -173,6 +214,15 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: pip-audit, path: pip-audit.txt, if-no-files-found: ignore }
+      - name: SBOM (syft)
+        uses: anchore/syft-action@v0
+        with:
+          path: .
+          format: spdx-json
+          output-file: sbom.spdx.json
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: sbom, path: sbom.spdx.json, if-no-files-found: ignore }
 
   linkcheck:
     name: Link check — README
