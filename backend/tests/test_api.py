@@ -1,13 +1,11 @@
 """API tests via TestClient (in-process ASGI) — endpoints, gates, cancel, history."""
 
-import asyncio
 import json
-
-import pytest
-from fastapi.testclient import TestClient
+import time
 
 from backend.engine.state_store import StateStore
 from backend.main import create_app
+from fastapi.testclient import TestClient
 
 FAST_STEPS = [
     {"id": "a", "agent": "A", "task": "a", "depends_on": [], "model": "gpt-4o-mini",
@@ -115,7 +113,7 @@ def test_sse_last_event_id_replay_exactly_once(tmp_path):
     # reconnect with Last-Event-ID=3 → only missed events, in order, no dupes
     with client.stream("GET", f"/v1/runs/{run_id}/events",
                        headers={"Last-Event-ID": "3"}) as r:
-        rest = [int(l[3:].strip()) for l in r.iter_lines() if l.startswith("id:")]
+        rest = [int(line[3:].strip()) for line in r.iter_lines() if line.startswith("id:")]
     assert rest == list(range(4, 4 + len(rest))) and len(rest) >= 3
     assert not (set(rest) & set(seen))
 
@@ -147,7 +145,7 @@ def test_restart_recovers_gate_and_resume_completes(tmp_path):
             if row and row["status"] == "pending":
                 token1 = row["token"]
                 break
-            import time; time.sleep(0.05)
+            time.sleep(0.05)
         assert token1
     # client1 shutdown cancels the in-flight task; gate row must survive
     store2 = StateStore(db)
@@ -169,7 +167,7 @@ def test_restart_recovers_gate_and_resume_completes(tmp_path):
             summary = client2.get(f"/v1/runs/{run_id}").json()
             if summary.get("status") == "completed":
                 break
-            import time; time.sleep(0.05)
+            time.sleep(0.05)
         assert summary["status"] == "completed"
         assert summary["status_counts"]["completed"] == 4
 
@@ -189,7 +187,7 @@ def test_approve_without_live_runner_stores_decision(tmp_path):
     """Stored-decision path: decide while down, honoured on resume (409 on replay)."""
     client, store = make_client(tmp_path)
     store.create_run("manual1", "wf", GATED_STEPS)
-    row = store.get_or_create_gate("manual1", "risk", "tok-abc", None)
+    store.get_or_create_gate("manual1", "risk", "tok-abc", None)
     res = client.post("/v1/runs/manual1/approve",
                       json={"token": "tok-abc", "decision": "approve", "step_id": "risk", "actor": "ops"})
     assert res.status_code == 200 and res.json()["applied"] == "stored"

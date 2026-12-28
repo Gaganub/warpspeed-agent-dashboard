@@ -6,7 +6,6 @@ import textwrap
 from pathlib import Path
 
 import pytest
-
 from backend.engine.cost_tracker import CostTracker
 from backend.engine.state_store import Checkpoint, StateStore
 
@@ -147,9 +146,10 @@ def test_crash_kill_resume_subprocess(tmp_path):
     # Resume in a fresh runner: completed steps replay (no re-execution),
     # only the never-committed join step executes.
     executed: list[str] = []
-    from backend.engine.dag_runner import DAGNode, DAGRunner
-    from backend.engine.cost_tracker import CostTracker
     import asyncio
+
+    from backend.engine.cost_tracker import CostTracker
+    from backend.engine.dag_runner import DAGNode, DAGRunner
 
     def fn(node, upstream):
         executed.append(node.id)

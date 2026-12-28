@@ -22,6 +22,7 @@ restarting the process loses nothing committed (ADR-0001/0002).
 from __future__ import annotations
 
 import asyncio
+import contextlib
 import hashlib
 import json
 import logging
@@ -155,6 +156,28 @@ def _workflow_steps(workflow_id: str) -> list[dict[str, Any]]:
     raise HTTPException(404, f"Unknown workflow '{workflow_id}'")
 
 
+def fanout(subscribers: set[asyncio.Queue[dict[str, Any]]], stamped: dict[str, Any]) -> None:
+    """Offer an event to every subscriber without blocking the producer.
+
+    Slow-consumer policy (ADR-0003): a full bounded queue has its backlog
+    dropped and receives a single `resync_required` marker; the SSE
+    generator then replays the gap from the persisted event log. Producers
+    (the scheduler) never block on a consumer.
+    """
+    for q in list(subscribers):
+        try:
+            q.put_nowait(stamped)
+        except asyncio.QueueFull:
+            while not q.empty():
+                try:
+                    q.get_nowait()
+                except asyncio.QueueEmpty:
+                    break
+            with contextlib.suppress(asyncio.QueueFull):
+                q.put_nowait({"type": "resync_required", "run_id": stamped.get("run_id", ""),
+                              "seq": stamped.get("seq"), "ts": time.time()})
+
+
 def create_app(store: StateStore | None = None, heartbeat_s: float | None = None,
                subscriber_queue_max: int = 1000) -> FastAPI:
     configure_logging()
@@ -198,21 +221,7 @@ def create_app(store: StateStore | None = None, heartbeat_s: float | None = None
             record = records.get(run_id)
             if record is None:
                 return
-            for q in list(record.subscribers):
-                try:
-                    q.put_nowait(stamped)
-                except asyncio.QueueFull:
-                    # slow consumer: drop backlog, tell it to resync from store
-                    while not q.empty():
-                        try:
-                            q.get_nowait()
-                        except asyncio.QueueEmpty:
-                            break
-                    try:
-                        q.put_nowait({"type": "resync_required", "run_id": run_id,
-                                      "seq": seq, "ts": time.time()})
-                    except asyncio.QueueFull:
-                        pass
+            fanout(record.subscribers, stamped)
             if event.get("type") == "approval_required" and record.auto_approve:
                 runner = record.runner
                 step_id = str(event.get("step_id"))
@@ -240,7 +249,6 @@ def create_app(store: StateStore | None = None, heartbeat_s: float | None = None
             raise HTTPException(422, str(exc)) from exc
 
     async def drive(record: RunRecord) -> dict[str, Any]:
-        assert record.runner.on_event is not None or True
         try:
             record.summary = await record.runner.run()
         except Exception:
@@ -294,8 +302,8 @@ def create_app(store: StateStore | None = None, heartbeat_s: float | None = None
             for cp in meta.pop("checkpoints", []):
                 counts[cp["status"]] = counts.get(cp["status"], 0) + 1
             meta["status_counts"] = counts
-            meta["live"] = meta["run_id"] in records and not (
-                records[meta["run_id"]].task and records[meta["run_id"]].task.done())
+            rec = records.get(str(meta["run_id"]))
+            meta["live"] = rec is not None and rec.task is not None and not rec.task.done()
             runs.append(meta)
         return {"runs": runs}
 
@@ -314,6 +322,7 @@ def create_app(store: StateStore | None = None, heartbeat_s: float | None = None
                     "cost": runner.cost_tracker.summary(),
                     "checkpoints": state_store.run_checkpoints(run_id),
                     "audit": state_store.list_audit(run_id)}
+        assert meta is not None  # record is None here, and both-None raised above
         return {"run_id": run_id, "workflow_id": meta["workflow_id"], "status": meta["status"],
                 "nodes": meta["nodes"], "created_at": meta["created_at"],
                 "results": {}, "checkpoints": state_store.run_checkpoints(run_id),
@@ -349,7 +358,7 @@ def create_app(store: StateStore | None = None, heartbeat_s: float | None = None
                 while True:
                     try:
                         event = await asyncio.wait_for(queue.get(), timeout=heartbeat)
-                    except asyncio.TimeoutError:
+                    except TimeoutError:
                         yield ": heartbeat\n\n"
                         continue
                     if event.get("type") == "resync_required":
@@ -403,7 +412,7 @@ def create_app(store: StateStore | None = None, heartbeat_s: float | None = None
         if not result["ok"]:
             raise HTTPException(409, str(result["reason"]))
         gate = state_store.get_gate(run_id, step_id) or {}
-        node = next((n for n in (meta["nodes"] if meta else []) if n.get("id") == step_id), {})
+        node: dict[str, Any] = next((n for n in (meta["nodes"] if meta else []) if n.get("id") == step_id), {})
         payload = {"step_id": step_id, "agent": node.get("agent", ""), "task": node.get("task", ""),
                    "depends_on": node.get("depends_on", []), "model": node.get("model", "")}
         state_store.append_audit(
@@ -427,7 +436,7 @@ def create_app(store: StateStore | None = None, heartbeat_s: float | None = None
         record.task.cancel()
         try:
             summary = await asyncio.wait_for(asyncio.shield(record.task), timeout=heartbeat + 10)
-        except asyncio.TimeoutError:
+        except TimeoutError:
             raise HTTPException(504, "run did not stop within the teardown window") from None
         return {"run_id": run_id, "status": summary.get("status", "cancelled"), "already_terminal": False}
 

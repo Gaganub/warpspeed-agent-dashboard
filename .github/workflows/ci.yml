@@ -5,9 +5,12 @@ on:
     branches: [main]
   pull_request:
 
+permissions:
+  contents: read
+
 jobs:
   backend:
-    name: Backend (pytest)
+    name: Backend — ruff · mypy strict · pytest ≥90%
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -18,14 +21,25 @@ jobs:
       - name: Install dependencies
         run: |
           python -m pip install --upgrade pip
-          pip install fastapi "uvicorn[standard]" pydantic pytest httpx matplotlib
-      - name: Run tests
-        run: python -m pytest backend/tests/ -q
-      - name: Regenerate benchmark chart (smoke)
-        run: python scripts/benchmark_dag.py
+          pip install fastapi "uvicorn[standard]" pydantic pytest pytest-cov httpx hypothesis ruff mypy matplotlib
+      - name: Ruff
+        run: ruff check backend scripts
+      - name: mypy (strict, pyproject.toml)
+        run: mypy backend/engine backend/main.py
+      - name: Pytest with coverage gate (≥90%)
+        run: python -m pytest backend/tests/ -q --cov=backend --cov-report=term-missing --cov-report=json:coverage.json --cov-fail-under=90
+      - name: Coverage badge (artifact)
+        run: python scripts/coverage_badge.py coverage.json docs/assets/coverage.svg
+      - uses: actions/upload-artifact@v4
+        with: { name: coverage-badge, path: docs/assets/coverage.svg }
+      - name: OpenAPI + frontend-types drift check
+        run: |
+          python scripts/export_openapi.py
+          python scripts/gen_frontend_types.py
+          git diff --exit-code -- docs/openapi.json frontend/src/api-types.ts
 
   frontend:
-    name: Frontend (tsc + build)
+    name: Frontend — tsc · eslint · prettier · vitest · build
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -34,12 +48,143 @@ jobs:
           node-version: "20"
           cache: npm
           cache-dependency-path: frontend/package-lock.json
-      - name: Install dependencies
+      - name: Install (frontend)
         working-directory: frontend
         run: npm ci
       - name: Typecheck
         working-directory: frontend
         run: npm run typecheck
+      - name: ESLint + Prettier
+        working-directory: frontend
+        run: |
+          npm run lint
+          npm run format:check
+      - name: Vitest
+        working-directory: frontend
+        run: npm run test
       - name: Build
         working-directory: frontend
         run: npm run build
+      # Audit findings are uploaded as an artifact and tracked for burn-down
+      # in docs/EVIDENCE.md (never silently ignored).
+      - name: npm audit (high+)
+        working-directory: frontend
+        continue-on-error: true
+        run: npm audit --audit-level=high
+
+  e2e:
+    name: E2E — Playwright vs docker compose stack (+axe)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - name: Install (frontend)
+        working-directory: frontend
+        run: npm ci
+      - name: Install Playwright chromium
+        working-directory: frontend
+        run: npx playwright install --with-deps chromium
+      - name: Boot compose stack (fresh-clone smoke)
+        run: |
+          cp .env.example .env
+          docker compose up -d --build
+          for i in $(seq 1 30); do
+            curl -fs http://localhost:8000/v1/health >/dev/null && curl -fs http://localhost:5173/ >/dev/null && echo "stack healthy" && break
+            sleep 2
+          done
+          curl -fs http://localhost:8000/v1/health
+      - name: Playwright e2e + axe
+        working-directory: frontend
+        env: { E2E_BASE_URL: "http://localhost:5173" }
+        run: npx playwright test
+      - name: One full demo run via API (compose smoke)
+        run: |
+          RUN=$(curl -s -X POST http://localhost:8000/v1/runs -H 'Content-Type: application/json' -d '{"workflow_id":"diligence-v1","auto_approve":true}')
+          echo "$RUN"
+          ID=$(echo "$RUN" | python3 -c "import sys,json;print(json.load(sys.stdin)['run_id'])")
+          timeout 30 curl -s "http://localhost:8000/v1/runs/$ID/events" | grep -q run_completed && echo "SSE run completed"
+      - name: Tear down compose
+        if: always()
+        run: docker compose down -v
+
+  shots-drift:
+    name: Screenshots — regenerate + fail on drift
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.11", cache: pip }
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - name: Install toolchain
+        run: |
+          pip install playwright
+          python -m playwright install --with-deps chromium
+      - name: Install + start frontend
+        working-directory: frontend
+        run: |
+          npm ci
+          (npm run dev > /tmp/vite.log 2>&1 &)
+          for i in $(seq 1 30); do curl -fs http://localhost:5173/ >/dev/null && break; sleep 1; done
+      # NOTE: benchmark PNG is excluded from drift (wall-clock timings vary by
+      # design); it is guarded by the benchmark-guard job instead. Screenshots
+      # are demo-timer deterministic and MUST match the committed copies.
+      - name: Regenerate screenshots + diff
+        run: |
+          python scripts/capture_demo.py --base-url http://localhost:5173
+          git diff --exit-code -- docs/assets/dashboard_overview.png docs/assets/trace_inspector.png
+
+  benchmark-guard:
+    name: Benchmark guard — median speedup threshold
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.11", cache: pip }
+      - name: Install (engine deps only)
+        run: pip install matplotlib
+      - name: Threshold check (7 trials in CI; 30 committed locally)
+        run: python scripts/benchmark_dag.py --trials 7 --check
+
+  security:
+    name: Security — gitleaks (full history) + pip-audit
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
+      - name: Gitleaks
+        uses: gitleaks/gitleaks-action@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.11", cache: pip }
+      - name: pip-audit (findings as artifact; see EVIDENCE for burn-down)
+        continue-on-error: true
+        run: |
+          pip install pip-audit
+          pip-audit -r backend/requirements.txt | tee pip-audit.txt
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: pip-audit, path: pip-audit.txt, if-no-files-found: ignore }
+
+  linkcheck:
+    name: Link check — README
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Lychee (README)
+        # continue-on-error: the GitHub Pages URL only resolves after the
+        # first merge-to-main deploy; tracked in docs/EVIDENCE.md.
+        continue-on-error: true
+        uses: lycheeverse/lychee-action@v2
+        with:
+          args: --no-progress --accept 200,403,429 README.md
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

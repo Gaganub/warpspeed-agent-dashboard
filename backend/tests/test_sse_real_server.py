@@ -13,7 +13,6 @@ import subprocess
 import sys
 import time
 import urllib.request
-import uuid
 from pathlib import Path
 
 import httpx
@@ -115,6 +114,7 @@ def test_sse_reconnect_last_event_id_real_server(server):
     assert len(resumed) >= 3  # we truly missed events while away
     assert "run_completed" in types
     assert not (set(resumed) & set(seen))  # exactly once: no overlap
+    assert saw_heartbeat, "expected at least one heartbeat frame during the slow run"
     # heartbeats flow on an idle/finished stream replay is not required; check
     # health reports no leaked per-connection surge after both disconnects
     health = httpx.get(server + "/v1/health", timeout=10).json()

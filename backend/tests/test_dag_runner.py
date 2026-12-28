@@ -1,11 +1,11 @@
 """Engine tests: cycles, topo order, retries+jitter, checkpoints, gates, cancel, timeout."""
 
 import asyncio
+import contextlib
 import random
 import time
 
 import pytest
-
 from backend.engine.cost_tracker import CostTracker
 from backend.engine.dag_runner import DAGCycleError, DAGNode, DAGRunner, GateError, StepStatus
 from backend.engine.state_store import StateStore
@@ -271,7 +271,7 @@ def test_gate_expiry_auto_rejects_and_audits():
                      latency_ms=5, approval_expiry_s=0.15),
              DAGNode(id="memo", agent="Draft", task="memo", depends_on=["risk"], latency_ms=5)],
             on_event=events.append)
-        summary = await asyncio.wait_for(runner.run(), timeout=5)
+        await asyncio.wait_for(runner.run(), timeout=5)
         assert runner.results["risk"].status == StepStatus.REJECTED
         assert runner.results["memo"].status == StepStatus.SKIPPED
         types = [e["type"] for e in events]
@@ -295,10 +295,8 @@ def test_gate_survives_runner_restart_same_token():
         task = asyncio.create_task(first.run())
         token = await _await_gate_token(events1, first)
         task.cancel()
-        try:
+        with contextlib.suppress(asyncio.CancelledError):
             await task
-        except asyncio.CancelledError:
-            pass
         return token
     token1 = asyncio.run(present_only())
     row = store.get_gate(first.run_id, "risk")

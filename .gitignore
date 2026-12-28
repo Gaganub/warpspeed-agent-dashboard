@@ -34,3 +34,5 @@ backend/state.db*
 
 .coverage
 coverage.xml
+
+coverage.json

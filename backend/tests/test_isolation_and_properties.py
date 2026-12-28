@@ -5,12 +5,11 @@ import random
 import threading
 import time
 
-from hypothesis import HealthCheck, given, settings
-from hypothesis import strategies as st
-
 from backend.engine.cost_tracker import CostTracker
 from backend.engine.dag_runner import DAGCycleError, DAGNode, DAGRunner
 from backend.engine.state_store import StateStore
+from hypothesis import HealthCheck, given, settings
+from hypothesis import strategies as st
 
 
 def _shape_nodes(rng: random.Random, n: int, prefix: str) -> list[DAGNode]:
@@ -57,7 +56,7 @@ def test_twenty_concurrent_runs_isolated():
                 for nd in nodes), 6)
 
     # patch step fns to tag with each runner's own run_id
-    for k, runner in enumerate(runners):
+    for runner in runners:
         tag = runner.run_id
         def fn(node, upstream, tag=tag):
             time.sleep(0.002)
@@ -137,7 +136,9 @@ def test_hypothesis_cycles_rejected_with_path(extra_edges):
     deps: dict[str, set[str]] = {sid: set() for sid in ids}
     # chain guarantees a Hamiltonian path n3->n2->n1->n0 in depends_on terms:
     # n1 dep n0, n2 dep n1, n3 dep n2; plus random extra edges among ids.
-    deps["n1"].add("n0"); deps["n2"].add("n1"); deps["n3"].add("n2")
+    deps["n1"].add("n0")
+    deps["n2"].add("n1")
+    deps["n3"].add("n2")
     for a, b in extra_edges:
         deps[ids[a]].add(ids[b])
     nodes = [DAGNode(id=sid, agent="A", task=sid, depends_on=sorted(deps[sid]), latency_ms=1)
@@ -164,4 +165,4 @@ def test_hypothesis_cycles_rejected_with_path(extra_edges):
             return
         raise AssertionError("cyclic graph was accepted")
     runner = DAGRunner(nodes)  # acyclic extra edges: must validate cleanly
-    assert sum(len(l) for l in runner.levels) == 4
+    assert sum(len(lvl) for lvl in runner.levels) == 4

@@ -103,7 +103,6 @@ async def main() -> int:
             par_trials.append(await time_mode(make_workflow(audits), 8))
         nodes = make_workflow(audits)
         sequential_total = sum(n.latency_ms for n in nodes)
-        critical = DAGNode  # placeholder to satisfy linters; real bound below
         from backend.engine.dag_runner import parallel_lower_bound_ms
         bound_runner = DAGRunner(nodes, step_fn=simulated_step)
         critical_ms = parallel_lower_bound_ms(bound_runner)
@@ -162,7 +161,8 @@ def write_chart(rows: list[dict]) -> None:
     x = list(range(len(rows)))
     w = 0.36
     fig, ax = plt.subplots(figsize=(11, 5.6), dpi=300)
-    fig.patch.set_facecolor(THEME["bg"]); ax.set_facecolor(THEME["bg"])
+    fig.patch.set_facecolor(THEME["bg"])
+    ax.set_facecolor(THEME["bg"])
     b1 = ax.bar([i - w / 2 for i in x], seq_med, width=w, label="Sequential (median, IQR whiskers)",
                 color=THEME["sequential"], edgecolor=THEME["text"], linewidth=0.7)
     b2 = ax.bar([i + w / 2 for i in x], par_med, width=w, label="Topological parallel DAG (median, IQR whiskers)",
@@ -182,7 +182,8 @@ def write_chart(rows: list[dict]) -> None:
             ax.annotate(f"{int(b.get_height())} ms", (b.get_x() + b.get_width() / 2, b.get_height() * 1.03),
                         ha="center", va="bottom", fontsize=10, color=THEME["text"], fontweight="bold")
     ax.hlines(0, -0.6, len(rows) - 0.4, colors=THEME["text"], linewidth=0.8)
-    ax.set_xticks(x); ax.set_xticklabels(labels, color=THEME["text"], fontsize=12)
+    ax.set_xticks(x)
+    ax.set_xticklabels(labels, color=THEME["text"], fontsize=12)
     ax.set_ylabel("Wall-clock execution time (ms) — median over N trials", color=THEME["text"], fontsize=12)
     ax.set_title("Sequential vs Topological-Parallel DAG — median ± IQR (N trials)",
                  color=THEME["text"], fontsize=15, fontweight="bold", pad=14)
@@ -190,7 +191,8 @@ def write_chart(rows: list[dict]) -> None:
     ax.set_ylim(0, max(seq_med) * 1.45)
     for spine in ax.spines.values():
         spine.set_color("#334155")
-    ax.yaxis.grid(True, color="#1E293B", linewidth=0.8); ax.set_axisbelow(True)
+    ax.yaxis.grid(True, color="#1E293B", linewidth=0.8)
+    ax.set_axisbelow(True)
     leg = ax.legend(frameon=False, fontsize=11, loc="upper left")
     for t in leg.get_texts():
         t.set_color(THEME["text"])

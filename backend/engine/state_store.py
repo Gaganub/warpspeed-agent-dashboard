@@ -364,7 +364,7 @@ class StateStore:
                 (run_id, step_id, actor, decision, token_hash, payload_hash,
                  json.dumps(payload or {}), time.time()),
             )
-            return int(cur.lastrowid)
+            return int(cur.lastrowid or 0)
 
     def list_audit(self, run_id: str) -> list[dict[str, Any]]:
         with self._lock:

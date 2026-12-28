@@ -15,6 +15,7 @@ Usage:
 from __future__ import annotations
 
 import argparse
+import contextlib
 import os
 import sys
 from pathlib import Path
@@ -53,10 +54,8 @@ def main() -> int:
         page.wait_for_selector("text=Research Agent", timeout=30_000)
         page.wait_for_timeout(1700)  # ingest done, parallel audits running
         # Select Technical Audit node so inspector shows rich payload
-        try:
+        with contextlib.suppress(Exception):
             page.get_by_text("claude-sonnet", exact=False).first.click(timeout=3_000)
-        except Exception:
-            pass
         page.wait_for_timeout(900)
         page.screenshot(path=str(overview))
         print(f"Wrote {overview}")

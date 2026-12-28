@@ -34,10 +34,11 @@ import random
 import secrets
 import time
 import uuid
+from collections.abc import Awaitable, Callable
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
-from enum import Enum
-from typing import Any, Awaitable, Callable
+from enum import StrEnum
+from typing import Any
 
 from .cost_tracker import CostTracker
 from .state_store import StateStore
@@ -57,7 +58,7 @@ class GateError(ValueError):
     """Raised when an approval decision is invalid (bad/stale/expired token)."""
 
 
-class StepStatus(str, Enum):
+class StepStatus(StrEnum):
     PENDING = "pending"
     RUNNING = "running"
     COMPLETED = "completed"
@@ -239,7 +240,7 @@ class DAGRunner:
 
     @property
     def levels(self) -> list[list[str]]:
-        return [list(l) for l in self._levels]
+        return [list(lvl) for lvl in self._levels]
 
     @property
     def backoff_delays(self) -> list[float]:
@@ -336,7 +337,7 @@ class DAGRunner:
             if gate.expires_at is not None:
                 timeout = max(0.0, gate.expires_at - time.time())
             await asyncio.wait_for(gate.event.wait(), timeout=timeout)
-        except asyncio.TimeoutError:
+        except TimeoutError:
             if self.state_store.expire_gate(self.run_id, node.id):
                 self._audit_gate(node.id, "system", "expired", gate.token, payload)
             gate.decision = "expired"
@@ -371,7 +372,7 @@ class DAGRunner:
             try:
                 fut = loop.run_in_executor(executor, self._step_fn, node, upstream)
                 output = await asyncio.wait_for(asyncio.shield(fut), timeout=timeout)
-            except asyncio.TimeoutError:
+            except TimeoutError:
                 outcome, error = "timeout", f"step timed out after {timeout}s"
                 output = {}
             except asyncio.CancelledError:

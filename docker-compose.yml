@@ -1,5 +1,7 @@
 name: warpspeed-agent-dashboard
 
+# Fresh clone: `cp .env.example .env && docker compose up --build`
+# Frontend (nginx static) :5173 -> 8080 · Backend :8000 · state in a volume.
 services:
   backend:
     build:
@@ -8,9 +10,14 @@ services:
     ports:
       - "8000:8000"
     environment:
-      - PYTHONUNBUFFERED=1
+      WARPSPEED_DB_PATH: /data/state.db
+      CORS_ORIGINS: ${CORS_ORIGINS:-*}
+      SSE_HEARTBEAT_S: ${SSE_HEARTBEAT_S:-15}
+      LOG_LEVEL: ${LOG_LEVEL:-INFO}
+    volumes:
+      - backend-data:/data
     healthcheck:
-      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/health')"]
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/v1/health')"]
       interval: 10s
       timeout: 5s
       retries: 5
@@ -20,9 +27,15 @@ services:
       context: .
       dockerfile: frontend/Dockerfile
     ports:
-      - "5173:5173"
+      - "5173:8080"
     depends_on:
       backend:
         condition: service_healthy
-    environment:
-      - VITE_API_PROXY_TARGET=http://backend:8000
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://localhost:8080/"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+
+volumes:
+  backend-data:
