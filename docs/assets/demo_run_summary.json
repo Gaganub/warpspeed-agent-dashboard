@@ -1,0 +1,325 @@
+{
+  "generator": "POST /v1/runs {workflow_id: diligence-v1, auto_approve: true} against scripts/../backend (see make_cost_chart.py)",
+  "run_id": "b9d266f92277",
+  "status": "completed",
+  "results": {
+    "ingest": {
+      "step_id": "ingest",
+      "status": "completed",
+      "output": {
+        "summary": "[Research Agent] Ingest data room: pitch deck, financials, cap table \u2014 completed against 0 upstream artifact(s).",
+        "artifacts": [
+          "ingest/report.md"
+        ],
+        "confidence": 0.94
+      },
+      "error": null,
+      "attempts": 1,
+      "latency_ms": 1401,
+      "tokens": 9600
+    },
+    "market": {
+      "step_id": "market",
+      "status": "completed",
+      "output": {
+        "summary": "[Market Agent] Size TAM/SAM/SOM and map competitive landscape \u2014 completed against 1 upstream artifact(s).",
+        "artifacts": [
+          "market/report.md"
+        ],
+        "confidence": 0.94
+      },
+      "error": null,
+      "attempts": 1,
+      "latency_ms": 2201,
+      "tokens": 5300
+    },
+    "financials": {
+      "step_id": "financials",
+      "status": "completed",
+      "output": {
+        "summary": "[Finance Agent] Audit ARR, burn multiple, runway and unit economics \u2014 completed against 1 upstream artifact(s).",
+        "artifacts": [
+          "financials/report.md"
+        ],
+        "confidence": 0.94
+      },
+      "error": null,
+      "attempts": 1,
+      "latency_ms": 2601,
+      "tokens": 5900
+    },
+    "technical": {
+      "step_id": "technical",
+      "status": "completed",
+      "output": {
+        "summary": "[Tech Audit Agent] Review architecture, infra costs and security posture \u2014 completed against 1 upstream artifact(s).",
+        "artifacts": [
+          "technical/report.md"
+        ],
+        "confidence": 0.94
+      },
+      "error": null,
+      "attempts": 1,
+      "latency_ms": 3100,
+      "tokens": 7700
+    },
+    "risk": {
+      "step_id": "risk",
+      "status": "completed",
+      "output": {
+        "summary": "[Risk Agent] Synthesize risk register across market, finance and tech tracks \u2014 completed against 3 upstream artifact(s).",
+        "artifacts": [
+          "risk/report.md"
+        ],
+        "confidence": 0.94
+      },
+      "error": null,
+      "attempts": 1,
+      "latency_ms": 1900,
+      "tokens": 4300
+    },
+    "memo": {
+      "step_id": "memo",
+      "status": "completed",
+      "output": {
+        "summary": "[Drafting Agent] Draft IC memo with recommendation and term-sheet risks \u2014 completed against 1 upstream artifact(s).",
+        "artifacts": [
+          "memo/report.md"
+        ],
+        "confidence": 0.94
+      },
+      "error": null,
+      "attempts": 1,
+      "latency_ms": 2401,
+      "tokens": 6500
+    }
+  },
+  "cost": {
+    "prices_as_of": "2026-01-15",
+    "total_tokens": 39300,
+    "total_usd": 0.16993,
+    "committed_tokens": 39300,
+    "committed_usd": 0.16993,
+    "attempt_tokens": 39300,
+    "attempt_usd": 0.16993,
+    "avg_latency_ms": 2267,
+    "steps": [
+      {
+        "step_id": "ingest",
+        "agent": "Research Agent",
+        "model": "gpt-4o-mini",
+        "input_tokens": 8400,
+        "output_tokens": 1200,
+        "total_tokens": 9600,
+        "usd": 0.00198,
+        "latency_ms": 1401
+      },
+      {
+        "step_id": "market",
+        "agent": "Market Agent",
+        "model": "gpt-4o",
+        "input_tokens": 3200,
+        "output_tokens": 2100,
+        "total_tokens": 5300,
+        "usd": 0.029,
+        "latency_ms": 2201
+      },
+      {
+        "step_id": "financials",
+        "agent": "Finance Agent",
+        "model": "gpt-4o",
+        "input_tokens": 4100,
+        "output_tokens": 1800,
+        "total_tokens": 5900,
+        "usd": 0.02825,
+        "latency_ms": 2601
+      },
+      {
+        "step_id": "technical",
+        "agent": "Tech Audit Agent",
+        "model": "claude-sonnet",
+        "input_tokens": 5400,
+        "output_tokens": 2300,
+        "total_tokens": 7700,
+        "usd": 0.0507,
+        "latency_ms": 3100
+      },
+      {
+        "step_id": "risk",
+        "agent": "Risk Agent",
+        "model": "gpt-4o",
+        "input_tokens": 2800,
+        "output_tokens": 1500,
+        "total_tokens": 4300,
+        "usd": 0.022,
+        "latency_ms": 1900
+      },
+      {
+        "step_id": "memo",
+        "agent": "Drafting Agent",
+        "model": "gpt-4o",
+        "input_tokens": 3600,
+        "output_tokens": 2900,
+        "total_tokens": 6500,
+        "usd": 0.038,
+        "latency_ms": 2401
+      }
+    ],
+    "attempts": [
+      {
+        "step_id": "ingest",
+        "agent": "Research Agent",
+        "model": "gpt-4o-mini",
+        "attempt": 1,
+        "input_tokens": 8400,
+        "output_tokens": 1200,
+        "total_tokens": 9600,
+        "usd": 0.00198,
+        "latency_ms": 1400,
+        "outcome": "completed",
+        "error": ""
+      },
+      {
+        "step_id": "market",
+        "agent": "Market Agent",
+        "model": "gpt-4o",
+        "attempt": 1,
+        "input_tokens": 3200,
+        "output_tokens": 2100,
+        "total_tokens": 5300,
+        "usd": 0.029,
+        "latency_ms": 2200,
+        "outcome": "completed",
+        "error": ""
+      },
+      {
+        "step_id": "financials",
+        "agent": "Finance Agent",
+        "model": "gpt-4o",
+        "attempt": 1,
+        "input_tokens": 4100,
+        "output_tokens": 1800,
+        "total_tokens": 5900,
+        "usd": 0.02825,
+        "latency_ms": 2600,
+        "outcome": "completed",
+        "error": ""
+      },
+      {
+        "step_id": "technical",
+        "agent": "Tech Audit Agent",
+        "model": "claude-sonnet",
+        "attempt": 1,
+        "input_tokens": 5400,
+        "output_tokens": 2300,
+        "total_tokens": 7700,
+        "usd": 0.0507,
+        "latency_ms": 3100,
+        "outcome": "completed",
+        "error": ""
+      },
+      {
+        "step_id": "risk",
+        "agent": "Risk Agent",
+        "model": "gpt-4o",
+        "attempt": 1,
+        "input_tokens": 2800,
+        "output_tokens": 1500,
+        "total_tokens": 4300,
+        "usd": 0.022,
+        "latency_ms": 1900,
+        "outcome": "completed",
+        "error": ""
+      },
+      {
+        "step_id": "memo",
+        "agent": "Drafting Agent",
+        "model": "gpt-4o",
+        "attempt": 1,
+        "input_tokens": 3600,
+        "output_tokens": 2900,
+        "total_tokens": 6500,
+        "usd": 0.038,
+        "latency_ms": 2400,
+        "outcome": "completed",
+        "error": ""
+      }
+    ]
+  },
+  "steps": {
+    "ingest": {
+      "id": "ingest",
+      "agent": "Research Agent",
+      "task": "Ingest data room: pitch deck, financials, cap table.",
+      "depends_on": [],
+      "model": "gpt-4o-mini",
+      "approx_input_tokens": 8400,
+      "approx_output_tokens": 1200,
+      "latency_ms": 1400
+    },
+    "market": {
+      "id": "market",
+      "agent": "Market Agent",
+      "task": "Size TAM/SAM/SOM and map competitive landscape.",
+      "depends_on": [
+        "ingest"
+      ],
+      "model": "gpt-4o",
+      "approx_input_tokens": 3200,
+      "approx_output_tokens": 2100,
+      "latency_ms": 2200
+    },
+    "financials": {
+      "id": "financials",
+      "agent": "Finance Agent",
+      "task": "Audit ARR, burn multiple, runway and unit economics.",
+      "depends_on": [
+        "ingest"
+      ],
+      "model": "gpt-4o",
+      "approx_input_tokens": 4100,
+      "approx_output_tokens": 1800,
+      "latency_ms": 2600
+    },
+    "technical": {
+      "id": "technical",
+      "agent": "Tech Audit Agent",
+      "task": "Review architecture, infra costs and security posture.",
+      "depends_on": [
+        "ingest"
+      ],
+      "model": "claude-sonnet",
+      "approx_input_tokens": 5400,
+      "approx_output_tokens": 2300,
+      "latency_ms": 3100
+    },
+    "risk": {
+      "id": "risk",
+      "agent": "Risk Agent",
+      "task": "Synthesize risk register across market, finance and tech tracks.",
+      "depends_on": [
+        "market",
+        "financials",
+        "technical"
+      ],
+      "model": "gpt-4o",
+      "requires_approval": true,
+      "approval_expiry_s": 300,
+      "approx_input_tokens": 2800,
+      "approx_output_tokens": 1500,
+      "latency_ms": 1900
+    },
+    "memo": {
+      "id": "memo",
+      "agent": "Drafting Agent",
+      "task": "Draft IC memo with recommendation and term-sheet risks.",
+      "depends_on": [
+        "risk"
+      ],
+      "model": "gpt-4o",
+      "approx_input_tokens": 3600,
+      "approx_output_tokens": 2900,
+      "latency_ms": 2400
+    }
+  }
+}

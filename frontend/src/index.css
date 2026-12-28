@@ -2,23 +2,78 @@
 @tailwind components;
 @tailwind utilities;
 
-html, body, #root { height: 100%; }
+html,
+body,
+#root {
+  height: 100%;
+}
 body {
-  background: radial-gradient(1200px 600px at 20% -10%, rgba(34,211,238,0.12), transparent 60%),
-              radial-gradient(1000px 500px at 90% 0%, rgba(249,115,22,0.10), transparent 55%),
-              #070d1a;
-  color: #e2e8f0;
+  background:
+    radial-gradient(1200px 600px at 20% -10%, rgb(var(--ws-cyber) / 0.12), transparent 60%),
+    radial-gradient(1000px 500px at 90% 0%, rgb(var(--ws-ember) / 0.1), transparent 55%),
+    rgb(var(--ws-ink));
+  color: rgb(var(--ws-tx));
+  font-family: Inter, ui-sans-system, system-ui, sans-serif;
+  transition: background-color 180ms ease, color 180ms ease;
+}
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+::-webkit-scrollbar-thumb {
+  background: rgb(var(--ws-edge));
+  border-radius: 8px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+@keyframes pulse-ring {
+  0% {
+    opacity: 0.9;
+  }
+  50% {
+    opacity: 0.35;
+  }
+  100% {
+    opacity: 0.9;
+  }
+}
+.node-running {
+  animation: pulse-ring 1.6s ease-in-out infinite;
+}
+
+.react-flow__node {
   font-family: Inter, ui-sans-system, system-ui, sans-serif;
 }
-::-webkit-scrollbar { width: 8px; height: 8px; }
-::-webkit-scrollbar-thumb { background: #1e293b; border-radius: 8px; }
-::-webkit-scrollbar-track { background: transparent; }
+.react-flow__attribution {
+  background: transparent;
+  color: rgb(var(--ws-tx3));
+}
 
-@keyframes pulse-ring { 0% { opacity: .9 } 50% { opacity: .35 } 100% { opacity: .9 } }
-.node-running { animation: pulse-ring 1.2s ease-in-out infinite; }
-@keyframes dash-move { to { stroke-dashoffset: -24; } }
-.edge-live { stroke-dasharray: 6 6; animation: dash-move 1s linear infinite; }
-@keyframes fade-up { from { opacity: 0; transform: translateY(8px) } to { opacity: 1; transform: none } }
-.fade-up { animation: fade-up .35s ease both; }
-@keyframes slide-in { from { opacity: 0; transform: translateX(12px) } to { opacity: 1; transform: none } }
-.slide-in { animation: slide-in .3s ease both; }
+@keyframes fade-up {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+.fade-up {
+  animation: fade-up 0.35s ease both;
+}
+@keyframes slide-in {
+  from {
+    opacity: 0;
+    transform: translateX(12px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+.slide-in {
+  animation: slide-in 0.3s ease both;
+}

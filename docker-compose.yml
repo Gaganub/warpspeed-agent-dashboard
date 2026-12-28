@@ -1,5 +1,8 @@
 name: warpspeed-agent-dashboard
 
+# Fresh clone: `cp .env.example .env && docker compose up --build`
+# Frontend (nginx static) :5173 -> 8080 · Backend :8000 · state in a volume.
+# Observability (Prometheus :9090 + Grafana :3001): docker compose --profile observability up -d
 services:
   backend:
     build:
@@ -8,9 +11,24 @@ services:
     ports:
       - "8000:8000"
     environment:
-      - PYTHONUNBUFFERED=1
+      WARPSPEED_DB_PATH: /data/state.db
+      CORS_ORIGINS: ${CORS_ORIGINS:-*}
+      SSE_HEARTBEAT_S: ${SSE_HEARTBEAT_S:-15}
+      LOG_LEVEL: ${LOG_LEVEL:-INFO}
+      # Auth (ADR-0009): empty = open local mode. Set real keys anywhere else.
+      WARPSPEED_API_KEYS_OPERATOR: ${WARPSPEED_API_KEYS_OPERATOR:-}
+      WARPSPEED_API_KEYS_VIEWER: ${WARPSPEED_API_KEYS_VIEWER:-}
+      WARPSPEED_RATE_LIMIT_PER_MINUTE: ${WARPSPEED_RATE_LIMIT_PER_MINUTE:-600}
+      WARPSPEED_OTLP_ENDPOINT: ${WARPSPEED_OTLP_ENDPOINT:-}
+    volumes:
+      - backend-data:/data
+    # Hardening: read-only rootfs (state lives on the volume), no caps, tmp only in tmpfs.
+    read_only: true
+    cap_drop: [ALL]
+    tmpfs:
+      - /tmp
     healthcheck:
-      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/health')"]
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/v1/health')"]
       interval: 10s
       timeout: 5s
       retries: 5
@@ -20,9 +38,55 @@ services:
       context: .
       dockerfile: frontend/Dockerfile
     ports:
-      - "5173:5173"
+      - "5173:8080"
     depends_on:
       backend:
         condition: service_healthy
+    read_only: true
+    cap_drop: [ALL]
+    tmpfs:
+      - /var/cache/nginx
+      - /var/log/nginx
+      - /var/run
+      - /tmp
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://localhost:8080/"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+
+  prometheus:
+    image: prom/prometheus:v2.55.0
+    profiles: ["observability"]
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --storage.tsdb.path=/prometheus
+      - --storage.tsdb.retention.time=15d
+    ports:
+      - "9090:9090"
+    volumes:
+      - ./docs/observability/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - prometheus-data:/prometheus
+    depends_on:
+      - backend
+
+  grafana:
+    image: grafana/grafana:11.3.0
+    profiles: ["observability"]
     environment:
-      - VITE_API_PROXY_TARGET=http://backend:8000
+      # Change this anywhere beyond a laptop (docs/RUNBOOK.md).
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:-admin}
+      GF_USERS_ALLOW_SIGN_UP: "false"
+    ports:
+      - "3001:3000"
+    volumes:
+      - ./docs/observability/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./docs/observability/grafana-dashboard.json:/var/lib/grafana/dashboards/warpspeed-dashboard.json:ro
+      - grafana-data:/var/lib/grafana
+    depends_on:
+      - prometheus
+
+volumes:
+  backend-data:
+  prometheus-data:
+  grafana-data:

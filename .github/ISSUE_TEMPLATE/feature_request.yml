@@ -1,0 +1,30 @@
+name: Feature request
+description: Propose an improvement to the control plane or dashboard
+labels: [enhancement]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem
+      description: What operator/developer pain does this solve?
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposal
+      description: The change you envision, and where it would live (engine/api/frontend).
+    validations:
+      required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives considered
+      description: Workarounds or designs you already ruled out, and why.
+  - type: textarea
+    id: adr
+    attributes:
+      label: ADR needed?
+      description: >
+        Consequential decisions require an ADR in docs/adr/ (see CONTRIBUTING).
+        Sketch the decision and its trade-off here if so.

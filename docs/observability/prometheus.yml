@@ -1,0 +1,11 @@
+# Prometheus scrape config for the compose `observability` profile.
+# The backend exposes bounded-label series at /metrics (backend/observability.py).
+global:
+  scrape_interval: 15s
+  evaluation_interval: 15s
+
+scrape_configs:
+  - job_name: warpspeed-backend
+    static_configs:
+      - targets: ["backend:8000"]
+    metrics_path: /metrics
