@@ -1,0 +1,5 @@
+{
+  "min_median_speedup_widest": 1.5,
+  "applies_to": "median speedup of the widest configuration (12-step) in dag_benchmark_results.json",
+  "generator": "python scripts/benchmark_dag.py --check"
+}
