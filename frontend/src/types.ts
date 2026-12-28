@@ -17,6 +17,8 @@ export interface WorkflowStep {
   depends_on: string[];
   model: string;
   requires_approval?: boolean;
+  /** Demo Mode only: first attempt fails (simulated upstream error), retry succeeds. */
+  flaky_first_attempt?: boolean;
   max_retries?: number;
   timeout_s?: number | null;
   approval_expiry_s?: number | null;

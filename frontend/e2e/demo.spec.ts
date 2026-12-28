@@ -27,5 +27,19 @@ test('demo mode: rejecting the gate skips downstream safely', async ({ page }) =
   const dialog = page.getByRole('dialog', { name: 'Human approval gate' });
   await expect(dialog).toBeVisible({ timeout: 30_000 });
   await dialog.getByRole('button', { name: /Reject step/ }).click();
-  await page.getByText(/gate rejected/).waitFor({ timeout: 15_000 });
+  await page
+    .getByText(/gate rejected/)
+    .first()
+    .waitFor({ timeout: 15_000 });
+});
+
+test('command palette: Cmd-K opens, filters scenarios, closes on Escape', async ({ page }) => {
+  await page.goto('/?autorun=0');
+  await page.keyboard.press('Control+k');
+  const palette = page.getByRole('dialog', { name: 'Command palette' });
+  await expect(palette).toBeVisible();
+  await palette.getByLabel('Command search').fill('Incident');
+  await expect(palette.getByText(/Run scenario: Incident Response/)).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(palette).toBeHidden();
 });

@@ -34,7 +34,7 @@ export default class ErrorBoundary extends Component<Props, State> {
             ⚠
           </div>
           <h2 className="mt-2 text-lg font-bold text-red-200">Dashboard hit a rendering error</h2>
-          <p className="mt-1 break-words font-mono text-xs text-slate-400">{this.state.error.message}</p>
+          <p className="mt-1 break-words font-mono text-xs text-tx2">{this.state.error.message}</p>
           <button
             onClick={this.reset}
             className="mt-4 rounded-full bg-gradient-to-r from-cyan-500 to-sky-500 px-4 py-2 text-sm font-extrabold text-slate-950"

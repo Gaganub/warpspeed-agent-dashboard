@@ -56,19 +56,24 @@ export default function ApprovalGateModal({ gate, expiresAt, onApprove, onReject
       aria-label="Human approval gate"
       aria-describedby="gate-desc"
     >
-      <div className="fade-up w-full max-w-lg overflow-hidden rounded-3xl border border-amber-500/50 bg-panel shadow-glow">
+      <div className="fade-up w-full max-w-lg overflow-hidden rounded-3xl border border-warn/50 bg-panel shadow-glow">
         <header className="border-b border-edge bg-amber-500/10 px-6 py-4">
           <div className="flex items-center gap-3">
             <span className="flex h-10 w-10 items-center justify-center rounded-full bg-amber-500/25">
               <svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-                <rect x="4" y="10" width="16" height="11" rx="3" fill="#fbbf24" />
-                <path d="M8 10V7a4 4 0 0 1 8 0v3" stroke="#fbbf24" strokeWidth="2.4" fill="none" />
-                <circle cx="12" cy="15.5" r="2" fill="#451a03" />
+                <rect x="4" y="10" width="16" height="11" rx="3" fill="rgb(var(--ws-warn))" />
+                <path
+                  d="M8 10V7a4 4 0 0 1 8 0v3"
+                  stroke="rgb(var(--ws-warn))"
+                  strokeWidth="2.4"
+                  fill="none"
+                />
+                <circle cx="12" cy="15.5" r="2" fill="rgb(var(--ws-panel))" />
               </svg>
             </span>
             <div>
-              <h2 className="text-lg font-extrabold text-amber-200">Human-in-the-Loop Approval Gate</h2>
-              <p id="gate-desc" className="text-xs text-amber-100/70">
+              <h2 className="text-lg font-extrabold text-warn">Human-in-the-Loop Approval Gate</h2>
+              <p id="gate-desc" className="text-xs text-warn/70">
                 Run paused — this high-risk step needs operator sign-off before it executes.
                 {remaining !== null && !expired && (
                   <>
@@ -89,33 +94,31 @@ export default function ApprovalGateModal({ gate, expiresAt, onApprove, onReject
         </header>
 
         <div className="px-6 py-4">
-          <div className="text-sm font-bold text-slate-50">
+          <div className="text-sm font-bold text-tx">
             {s.agent}{' '}
-            <span className="font-mono text-xs font-normal text-slate-400">
+            <span className="font-mono text-xs font-normal text-tx2">
               · {s.id} · {s.model}
             </span>
           </div>
-          <p className="mt-1 text-sm text-slate-200">{s.task}</p>
+          <p className="mt-1 text-sm text-tx">{s.task}</p>
 
           <dl className="mt-4 grid grid-cols-3 gap-2 text-center">
             <div className="rounded-xl border border-edge bg-panel2 py-2.5">
-              <dt className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">
-                Est. tokens
-              </dt>
-              <dd className="mt-0.5 font-bold tabular-nums text-slate-100">{fmtInt(tokens)}</dd>
+              <dt className="text-[10px] font-semibold uppercase tracking-wider text-tx2">Est. tokens</dt>
+              <dd className="mt-0.5 font-bold tabular-nums text-tx">{fmtInt(tokens)}</dd>
             </div>
             <div className="rounded-xl border border-edge bg-panel2 py-2.5">
-              <dt className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">Est. cost</dt>
-              <dd className="mt-0.5 font-bold tabular-nums text-slate-100">{fmtUsd(stepCostUsd(s))}</dd>
+              <dt className="text-[10px] font-semibold uppercase tracking-wider text-tx2">Est. cost</dt>
+              <dd className="mt-0.5 font-bold tabular-nums text-tx">{fmtUsd(stepCostUsd(s))}</dd>
             </div>
             <div className="rounded-xl border border-edge bg-panel2 py-2.5">
-              <dt className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">Latency</dt>
-              <dd className="mt-0.5 font-bold tabular-nums text-slate-100">{fmtInt(s.latency_ms)} ms</dd>
+              <dt className="text-[10px] font-semibold uppercase tracking-wider text-tx2">Latency</dt>
+              <dd className="mt-0.5 font-bold tabular-nums text-tx">{fmtInt(s.latency_ms)} ms</dd>
             </div>
           </dl>
 
           <div className="mt-4">
-            <div className="mb-1.5 text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+            <div className="mb-1.5 text-[11px] font-semibold uppercase tracking-wider text-tx2">
               Gate payload (SSE event)
             </div>
             <pre
@@ -139,7 +142,7 @@ export default function ApprovalGateModal({ gate, expiresAt, onApprove, onReject
               )}
             </pre>
           </div>
-          <p className="mt-3 text-xs leading-relaxed text-slate-400">
+          <p className="mt-3 text-xs leading-relaxed text-tx2">
             Safety trade-off: the gate costs a human round-trip on one step, but prevents an uncapped agent
             from executing high-blast-radius actions (external sends, financial commits) unattended. Decisions
             require the step’s single-use token and are written to the audit log. Esc = reject.

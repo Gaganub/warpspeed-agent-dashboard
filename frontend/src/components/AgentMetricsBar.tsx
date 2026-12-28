@@ -34,7 +34,7 @@ export default function AgentMetricsBar({ states, runStatus, wallMs }: Props) {
       label: 'Success rate',
       value: terminal ? `${successRate}%` : '—',
       sub: `${completed}/${total} steps completed`,
-      accent: 'text-emerald-400',
+      accent: 'text-mint',
       bar: successRate,
       barColor: 'bg-emerald-400',
     },
@@ -42,7 +42,7 @@ export default function AgentMetricsBar({ states, runStatus, wallMs }: Props) {
       label: 'Avg step latency',
       value: avgLatency ? `${fmtInt(avgLatency)} ms` : '—',
       sub: wallMs ? `wall clock ${(wallMs / 1000).toFixed(1)}s (parallel)` : 'critical path in ms',
-      accent: 'text-cyan-300',
+      accent: 'text-cyber',
       bar: Math.min(100, avgLatency / 30),
       barColor: 'bg-cyan-400',
     },
@@ -50,7 +50,7 @@ export default function AgentMetricsBar({ states, runStatus, wallMs }: Props) {
       label: 'Cost / run',
       value: fmtUsd(cost || projectedCost),
       sub: cost ? 'accrued this run' : 'projected at list prices',
-      accent: 'text-orange-300',
+      accent: 'text-ember',
       bar: Math.min(100, (cost || projectedCost) * 400),
       barColor: 'bg-orange-400',
     },
@@ -67,11 +67,7 @@ export default function AgentMetricsBar({ states, runStatus, wallMs }: Props) {
       value: runStatus,
       sub: failed ? `${failed} step(s) need attention` : `${terminal} of ${total} steps terminal`,
       accent:
-        runStatus === 'completed'
-          ? 'text-emerald-400'
-          : runStatus === 'awaiting approval'
-            ? 'text-amber-300'
-            : 'text-slate-200',
+        runStatus === 'completed' ? 'text-mint' : runStatus === 'awaiting approval' ? 'text-warn' : 'text-tx',
       bar: (terminal / total) * 100,
       barColor: 'bg-slate-300',
     },
@@ -84,11 +80,9 @@ export default function AgentMetricsBar({ states, runStatus, wallMs }: Props) {
           key={c.label}
           className="rounded-2xl border border-edge bg-panel/90 px-4 py-3 shadow-card backdrop-blur"
         >
-          <div className="text-[11px] font-semibold uppercase tracking-[0.14em] text-slate-400">
-            {c.label}
-          </div>
+          <div className="text-[11px] font-semibold uppercase tracking-[0.14em] text-tx2">{c.label}</div>
           <div className={`mt-1.5 text-2xl font-extrabold tabular-nums ${c.accent}`}>{c.value}</div>
-          <div className="mt-0.5 truncate text-xs text-slate-400">{c.sub}</div>
+          <div className="mt-0.5 truncate text-xs text-tx2">{c.sub}</div>
           <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-slate-800">
             <div
               className={`h-full rounded-full ${c.barColor} transition-all duration-500`}

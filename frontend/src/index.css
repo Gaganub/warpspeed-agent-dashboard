@@ -9,17 +9,19 @@ body,
 }
 body {
   background:
-    radial-gradient(1200px 600px at 20% -10%, rgba(34, 211, 238, 0.12), transparent 60%),
-    radial-gradient(1000px 500px at 90% 0%, rgba(249, 115, 22, 0.1), transparent 55%), #070d1a;
-  color: #e2e8f0;
+    radial-gradient(1200px 600px at 20% -10%, rgb(var(--ws-cyber) / 0.12), transparent 60%),
+    radial-gradient(1000px 500px at 90% 0%, rgb(var(--ws-ember) / 0.1), transparent 55%),
+    rgb(var(--ws-ink));
+  color: rgb(var(--ws-tx));
   font-family: Inter, ui-sans-system, system-ui, sans-serif;
+  transition: background-color 180ms ease, color 180ms ease;
 }
 ::-webkit-scrollbar {
   width: 8px;
   height: 8px;
 }
 ::-webkit-scrollbar-thumb {
-  background: #1e293b;
+  background: rgb(var(--ws-edge));
   border-radius: 8px;
 }
 ::-webkit-scrollbar-track {
@@ -38,17 +40,17 @@ body {
   }
 }
 .node-running {
-  animation: pulse-ring 1.2s ease-in-out infinite;
+  animation: pulse-ring 1.6s ease-in-out infinite;
 }
-@keyframes dash-move {
-  to {
-    stroke-dashoffset: -24;
-  }
+
+.react-flow__node {
+  font-family: Inter, ui-sans-system, system-ui, sans-serif;
 }
-.edge-live {
-  stroke-dasharray: 6 6;
-  animation: dash-move 1s linear infinite;
+.react-flow__attribution {
+  background: transparent;
+  color: rgb(var(--ws-tx3));
 }
+
 @keyframes fade-up {
   from {
     opacity: 0;

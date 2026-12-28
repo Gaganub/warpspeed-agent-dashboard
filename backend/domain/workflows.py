@@ -47,4 +47,52 @@ SUPPORT_WORKFLOW: dict[str, Any] = {
          "approx_input_tokens": 1100, "approx_output_tokens": 800, "latency_ms": 1300},
     ],
 }
-WORKFLOWS: list[dict[str, Any]] = [DEMO_WORKFLOW, SUPPORT_WORKFLOW]
+
+INCIDENT_WORKFLOW: dict[str, Any] = {
+    "id": "incident-response-v1",
+    "name": "Incident Response — Sev-2",
+    "description": "Synthetic Sev-2 drill: triage, parallel logs/metrics/deploys fan-out, "
+                   "gated mitigation, verify, postmortem draft.",
+    "steps": [
+        {"id": "detect", "agent": "Triage Agent", "task": "Parse alert: checkout error-rate burn in eu-west.",
+         "depends_on": [], "model": "gpt-4o-mini", "approx_input_tokens": 1800, "approx_output_tokens": 640, "latency_ms": 980},
+        {"id": "logs", "agent": "Logs Agent", "task": "Correlate error signatures across services, last 30 min.",
+         "depends_on": ["detect"], "model": "gpt-4o-mini", "approx_input_tokens": 9200, "approx_output_tokens": 1730, "latency_ms": 2380},
+        {"id": "metrics", "agent": "Metrics Agent", "task": "Check saturation: p95 latency, CPU, queue depth vs SLOs.",
+         "depends_on": ["detect"], "model": "gpt-4o", "approx_input_tokens": 3100, "approx_output_tokens": 1120, "latency_ms": 1740},
+        {"id": "deploys", "agent": "Deploy Agent", "task": "Diff deploys in the last 2 h against error onset.",
+         "depends_on": ["detect"], "model": "gpt-4o", "approx_input_tokens": 2740, "approx_output_tokens": 980, "latency_ms": 2010},
+        {"id": "mitigate", "agent": "Mitigation Agent", "task": "Roll back payments-api and drain queue (gated).",
+         "depends_on": ["logs", "metrics", "deploys"], "model": "gpt-4o", "requires_approval": True, "approval_expiry_s": 300,
+         "approx_input_tokens": 2210, "approx_output_tokens": 860, "latency_ms": 1640},
+        {"id": "verify", "agent": "Verify Agent", "task": "Confirm error rate returns to baseline post-mitigation.",
+         "depends_on": ["mitigate"], "model": "gpt-4o-mini", "approx_input_tokens": 1460, "approx_output_tokens": 520, "latency_ms": 1210},
+        {"id": "postmortem", "agent": "Scribe Agent", "task": "Draft blameless postmortem with follow-ups.",
+         "depends_on": ["verify"], "model": "gpt-4o", "approx_input_tokens": 2980, "approx_output_tokens": 1640, "latency_ms": 1870},
+    ],
+}
+VENDOR_WORKFLOW: dict[str, Any] = {
+    "id": "vendor-risk-review-v1",
+    "name": "Vendor Risk Review",
+    "description": "Synthetic vendor onboarding: parallel security/financial/compliance reviews, "
+                   "legal gate with 60s expiry, then onboarding.",
+    "steps": [
+        {"id": "intake", "agent": "Intake Agent", "task": "Parse vendor dossier: data classes, subprocessors.",
+         "depends_on": [], "model": "gpt-4o-mini", "approx_input_tokens": 2400, "approx_output_tokens": 780, "latency_ms": 860},
+        {"id": "security", "agent": "Security Reviewer", "task": "Review SOC 2, pen-test summary, encryption posture.",
+         "depends_on": ["intake"], "model": "gpt-4o", "approx_input_tokens": 4610, "approx_output_tokens": 1290, "latency_ms": 1960},
+        {"id": "financial", "agent": "Financial Reviewer", "task": "Assess runway, insurance and concentration risk.",
+         "depends_on": ["intake"], "model": "gpt-4o", "approx_input_tokens": 2870, "approx_output_tokens": 1010, "latency_ms": 1720},
+        {"id": "compliance", "agent": "Compliance Reviewer", "task": "Map DPA terms to GDPR/CCPA obligations.",
+         "depends_on": ["intake"], "model": "claude-sonnet", "approx_input_tokens": 3340, "approx_output_tokens": 1180, "latency_ms": 2090},
+        {"id": "legal", "agent": "Legal Agent", "task": "Approve DPA signature and onboarding (gated, 60s expiry).",
+         "depends_on": ["security", "financial", "compliance"], "model": "gpt-4o", "requires_approval": True, "approval_expiry_s": 60,
+         "approx_input_tokens": 1990, "approx_output_tokens": 720, "latency_ms": 1430},
+        {"id": "onboard", "agent": "Onboarding Agent", "task": "Provision accounts, SSO and processing records.",
+         "depends_on": ["legal"], "model": "gpt-4o-mini", "approx_input_tokens": 1320, "approx_output_tokens": 610, "latency_ms": 1090},
+    ],
+}
+
+WORKFLOWS: list[dict[str, Any]] = [
+    DEMO_WORKFLOW, SUPPORT_WORKFLOW, INCIDENT_WORKFLOW, VENDOR_WORKFLOW,
+]

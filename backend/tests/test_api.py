@@ -41,7 +41,8 @@ def test_health_and_workflows(tmp_path):
     assert client.get("/v1/health").json()["status"] == "ok"
     assert client.get("/health").status_code == 200
     wfs = client.get("/v1/workflows").json()["workflows"]
-    assert {w["id"] for w in wfs} == {"diligence-v1", "support-triage-v1"}
+    assert {w["id"] for w in wfs} == {"diligence-v1", "support-triage-v1",
+                                              "incident-response-v1", "vendor-risk-review-v1"}
     assert client.get("/v1/workflows/nope").status_code == 404
     # legacy alias works
     assert client.get("/api/workflows").status_code == 200
