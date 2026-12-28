@@ -36,6 +36,7 @@ from backend.engine.dag_runner import DAGNode, DAGRunner  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[1]
 ASSETS = ROOT / "docs" / "assets"
+BENCH_DIR = ROOT / "benchmarks"
 THEME = {"bg": "#0D1117", "parallel": "#00D9FF", "sequential": "#163A5F", "text": "#E6EDF3"}
 
 CONFIGS: list[tuple[str, int]] = [("3-step", 1), ("5-step", 3), ("8-step", 6), ("12-step (wide)", 10)]
@@ -137,6 +138,8 @@ async def main() -> int:
 
     ASSETS.mkdir(parents=True, exist_ok=True)
     (ASSETS / "dag_benchmark_results.json").write_text(json.dumps(payload, indent=2) + "\n")
+    BENCH_DIR.mkdir(parents=True, exist_ok=True)
+    (BENCH_DIR / "results.json").write_text(json.dumps(payload, indent=2) + "\n")  # canonical raw-trials path
     threshold_path.write_text(json.dumps(
         {"min_median_speedup_widest": min_speedup,
          "applies_to": "median speedup of the widest configuration (12-step) in dag_benchmark_results.json",
