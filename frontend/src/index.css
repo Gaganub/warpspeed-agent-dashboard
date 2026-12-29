@@ -10,11 +10,12 @@ body,
 body {
   background:
     radial-gradient(1200px 600px at 20% -10%, rgb(var(--ws-cyber) / 0.12), transparent 60%),
-    radial-gradient(1000px 500px at 90% 0%, rgb(var(--ws-ember) / 0.1), transparent 55%),
-    rgb(var(--ws-ink));
+    radial-gradient(1000px 500px at 90% 0%, rgb(var(--ws-ember) / 0.1), transparent 55%), rgb(var(--ws-ink));
   color: rgb(var(--ws-tx));
   font-family: Inter, ui-sans-system, system-ui, sans-serif;
-  transition: background-color 180ms ease, color 180ms ease;
+  transition:
+    background-color 180ms ease,
+    color 180ms ease;
 }
 ::-webkit-scrollbar {
   width: 8px;

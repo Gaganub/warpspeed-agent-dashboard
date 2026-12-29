@@ -224,11 +224,31 @@ Commits: `755f2c2` (Phase 6a), Phase 6b (this file, README v2, regenerated visua
   restart → same-token gate → `applied=stored` → resume → completed, audit hashed)
   was proven against real uvicorn processes in Phase 2 (table above); the spec
   itself runs in CI's compose job with `E2E_RESTART_BACKEND=1`.
-- **F11 — Chart PNGs are not byte-drift-gated in CI.** Matplotlib/Pillow PNG bytes
-  vary by library version, so the drift job byte-diffs only screenshots (same
-  Playwright Chromium line) and the deterministic SVGs, and guards charts via
-  JSON parity (`cmp benchmarks/results.json docs/assets/dag_benchmark_results.json`),
-  regeneration success, DPI/content asserts, and the benchmark threshold job.
+- **F11 — Post-merge CI was red on `e84b9d9`; five root causes found and fixed.**
+  The first main-branch CI/Pages runs after the v3 merge failed in 6 jobs. Causes:
+  (1) `src/index.css` was not Prettier-clean under the *npm script* glob (css included) —
+  the Phase-5 local check used a narrower glob; fixed by formatting.
+  (2) Benchmark guard: `dag_runner -> repository -> settings -> pydantic` import chain
+  vs a job installing only matplotlib — `ImportError` before any trial ran. Fixed properly
+  by making the engine's `Settings` import `TYPE_CHECKING`-only (ADR-0007 layering);
+  verified with an import-blocker simulation of the minimal job env (pass, 3.63x).
+  (3) Security job referenced nonexistent `anchore/syft-action` (404 at job setup) —
+  correct action is `anchore/sbom-action`.
+  (4) Screenshots byte-diff is environment-fragile (Chromium/font builds differ between
+  the authoring sandbox and GitHub runners) — replaced with regenerated-content checks
+  (2880x1800 @2x, non-blank); SVGs remain byte-diffed, chart PNGs remain guarded by
+  JSON parity + threshold job + DPI/content asserts.
+  (5) Pages deploy: `configure-pages` 404 because no Pages site existed — added
+  `enablement: true`. E2E compose boot also failed; nginx writable paths were moved to
+  `/tmp` + stdout/stderr for the read-only rootfs and the boot step now emits
+  `::error::` annotation diagnostics (container ps + logs) on failure so the next
+  failure is readable from the annotations API alone.
+- **F12 — Mermaid rendering repaired.** GitHub failed to parse the failure-paths
+  sequence diagram (last line: `409 Conflict — gate stays pending; expired gates
+  auto-reject` — semicolon/em-dash punctuation in messages). Flowchart labels are now
+  all double-quoted `["..."]`; sequence messages are plain ASCII words with no
+  semicolons, colons, parentheses or arrows in bodies. Verified live on the rendered
+  README after push.
 - **F8 — v1 benchmark figures (1.67×/2.80×) superseded.** They came from a single
   unstored run; v2 reports N=30 medians with committed raw JSON (3.63× widest). The old
   numbers are not reproducible and are no longer claimed.

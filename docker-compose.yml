@@ -35,8 +35,8 @@ services:
 
   frontend:
     build:
-      context: .
-      dockerfile: frontend/Dockerfile
+      context: ./frontend
+      dockerfile: Dockerfile
     ports:
       - "5173:8080"
     depends_on:
@@ -45,9 +45,6 @@ services:
     read_only: true
     cap_drop: [ALL]
     tmpfs:
-      - /var/cache/nginx
-      - /var/log/nginx
-      - /var/run
       - /tmp
     healthcheck:
       test: ["CMD", "wget", "-qO-", "http://localhost:8080/"]

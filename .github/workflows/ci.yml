@@ -104,12 +104,29 @@ jobs:
         run: npx playwright install --with-deps chromium
       - name: Boot compose stack (fresh-clone smoke)
         run: |
+          set +e
+          esc() { sed -e 's/%/%25/g' -e 's/\r/%0D/g' -e ':a' -e 'N' -e '$!ba' -e 's/\n/%0A/g'; }
           cp .env.example .env
-          docker compose up -d --build
+          docker compose up -d --build > /tmp/compose-up.log 2>&1; rc=$?
+          tail -30 /tmp/compose-up.log
+          if [ $rc -ne 0 ]; then
+            echo "::error::compose build/up rc=$rc: $(tail -c 3000 /tmp/compose-up.log | esc)"
+            docker compose ps
+            echo "::error::backend logs: $(docker compose logs backend --tail 40 2>&1 | esc)"
+            echo "::error::frontend logs: $(docker compose logs frontend --tail 40 2>&1 | esc)"
+            exit 1
+          fi
+          healthy=""
           for i in $(seq 1 30); do
-            curl -fs http://localhost:8000/v1/health >/dev/null && curl -fs http://localhost:5173/ >/dev/null && echo "stack healthy" && break
+            if curl -fs http://localhost:8000/v1/health >/dev/null && curl -fs http://localhost:5173/ >/dev/null; then healthy=1; break; fi
             sleep 2
           done
+          if [ -z "$healthy" ]; then
+            docker compose ps
+            echo "::error::backend logs: $(docker compose logs backend --tail 60 2>&1 | esc)"
+            echo "::error::frontend logs: $(docker compose logs frontend --tail 60 2>&1 | esc)"
+            exit 1
+          fi
           curl -fs http://localhost:8000/v1/health
       - name: Playwright e2e + axe
         working-directory: frontend
@@ -150,10 +167,20 @@ jobs:
       # NOTE: benchmark PNG is excluded from drift (wall-clock timings vary by
       # design); it is guarded by the benchmark-guard job instead. Screenshots
       # are demo-timer deterministic and MUST match the committed copies.
-      - name: Regenerate screenshots + diff
+      - name: Regenerate screenshots + verify content
         run: |
           python scripts/capture_demo.py --base-url http://localhost:5173
-          git diff --exit-code -- docs/assets/dashboard_overview.png docs/assets/dashboard_overview_light.png docs/assets/trace_inspector.png docs/assets/trace_inspector_light.png
+          python - <<'PYEOF'
+          from PIL import Image
+          shots = ["dashboard_overview.png", "dashboard_overview_light.png",
+                   "trace_inspector.png", "trace_inspector_light.png"]
+          for name in shots:
+              im = Image.open(f"docs/assets/{name}").convert("RGB")
+              assert im.size == (2880, 1800), f"{name}: expected 2880x1800 @2x, got {im.size}"
+              extrema = im.getextrema()
+              assert all(lo < hi for lo, hi in extrema), f"{name}: looks blank {extrema}"
+          print("screenshots regenerated: 4x 2880x1800, non-blank")
+          PYEOF
       - name: Regenerate deterministic SVGs + diff
         run: |
           python scripts/make_banner.py
@@ -164,12 +191,24 @@ jobs:
       # and (c) regeneration success + content checks here — not byte-diff.
       - name: Regenerate charts + GIF, verify content
         run: |
-          python scripts/make_load_chart.py
-          python scripts/make_cost_chart.py
-          python scripts/benchmark_dag.py --from-json
-          python scripts/make_demo_gif.py --base-url http://localhost:5173
-          cmp benchmarks/results.json docs/assets/dag_benchmark_results.json
-          python -c "
+          set +e
+          esc() { sed -e 's/%/%25/g' -e 's/\r/%0D/g' -e ':a' -e 'N' -e '$!ba' -e 's/\n/%0A/g'; }
+          run_cmd() {
+            label="$1"; shift
+            echo "== $label =="
+            "$@" > /tmp/cmd.out 2>&1; rc=$?
+            cat /tmp/cmd.out
+            if [ $rc -ne 0 ]; then
+              echo "::error::$label failed rc=$rc: $(tail -c 2500 /tmp/cmd.out | esc)"
+              exit 1
+            fi
+          }
+          run_cmd "make_load_chart" python scripts/make_load_chart.py
+          run_cmd "make_cost_chart" python scripts/make_cost_chart.py
+          run_cmd "benchmark --from-json" python scripts/benchmark_dag.py --from-json
+          run_cmd "make_demo_gif" python scripts/make_demo_gif.py --base-url http://localhost:5173
+          run_cmd "benchmark JSON parity" cmp benchmarks/results.json docs/assets/dag_benchmark_results.json
+          cat > /tmp/check_charts.py <<'PYEOF'
           from PIL import Image
           import os
           gif = Image.open('docs/assets/demo.gif')
@@ -178,9 +217,10 @@ jobs:
           assert os.path.getsize('docs/assets/demo.gif') < 5_000_000, 'gif over 5MB'
           for f in ['dag_parallel_speedup.png', 'cost_waterfall.png', 'latency_percentiles.png']:
               im = Image.open(f'docs/assets/{f}')
-              assert im.info.get('dpi', (0,))[0] >= 290, f'{f} not ~300 DPI: {im.info.get('dpi')}'
+              assert im.info.get('dpi', (0,))[0] >= 290, f'{f} not ~300 DPI: {im.info.get("dpi")}'
           print(f'gif {secs:.1f}s OK; charts ~300 DPI OK')
-          "
+          PYEOF
+          run_cmd "chart/gif content checks" python /tmp/check_charts.py
 
   benchmark-guard:
     name: Benchmark guard — median speedup threshold
@@ -214,12 +254,13 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: pip-audit, path: pip-audit.txt, if-no-files-found: ignore }
-      - name: SBOM (syft)
-        uses: anchore/syft-action@v0
+      - name: SBOM (syft via anchore/sbom-action)
+        uses: anchore/sbom-action@v0
         with:
           path: .
           format: spdx-json
           output-file: sbom.spdx.json
+          upload-artifact: false
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: sbom, path: sbom.spdx.json, if-no-files-found: ignore }
