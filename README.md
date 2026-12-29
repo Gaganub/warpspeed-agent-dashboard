@@ -57,24 +57,24 @@ The same execution as an animated timeline (regenerated from the workflow defini
 
 ```mermaid
 flowchart TB
-    OP["Operator (browser)"]
-    subgraph FE["Dashboard SPA — React + TypeScript (frontend/)"]
-        UI["3-pane UI: rail · xyflow DAG · inspector<br/>hooks: useRunStream / useRunHistory / useTheme / useToasts"]
+    OP["Operator in browser"]
+    subgraph FE["Dashboard SPA - React and TypeScript - frontend/"]
+        UI["3-pane UI - rail, xyflow DAG, inspector<br/>hooks - useRunStream, useRunHistory, useTheme, useToasts"]
     end
-    subgraph BE["FastAPI control plane (backend/)"]
-        API["api/routers.py — /v1 REST + SSE<br/>api/security.py — API keys, rate limit"]
-        ENG["engine/dag_runner.py — Kahn levels,<br/>bounded in-level concurrency"]
-        COST["engine/cost_tracker.py — commit-once ledger"]
-        STORE[("engine/state_store.py<br/>SQLite WAL — checkpoints · events<br/>gates · audit · idempotency")]
-        OBS["observability.py — Prometheus /metrics<br/>JSON logs · opt-in OTel"]
+    subgraph BE["FastAPI control plane - backend/"]
+        API["api/routers.py - /v1 REST and SSE<br/>api/security.py - API keys, rate limit"]
+        ENG["engine/dag_runner.py - Kahn levels,<br/>bounded in-level concurrency"]
+        COST["engine/cost_tracker.py - commit-once ledger"]
+        STORE[("engine/state_store.py<br/>SQLite WAL - checkpoints, events,<br/>gates, audit, idempotency")]
+        OBS["observability.py - Prometheus /metrics<br/>JSON logs, opt-in OTel"]
     end
     OP -->|"opens dashboard"| UI
-    UI -->|"POST /v1/runs · approve (token)"| API
+    UI -->|"POST /v1/runs, approve with token"| API
     API --> ENG
     ENG -->|"step completes"| STORE
     ENG --> COST
     STORE -->|"Last-Event-ID replay"| API
-    API -->|"SSE events (exactly-once)"| UI
+    API -->|"SSE events, exactly-once"| UI
     ENG --> OBS
 ```
 
@@ -83,25 +83,25 @@ flowchart TB
 ```mermaid
 sequenceDiagram
     participant UI as Dashboard UI
-    participant API as FastAPI (/v1)
+    participant API as FastAPI /v1
     participant ENG as DAGRunner
     participant DB as SQLite WAL
-
-    Note over ENG,DB: process killed mid-run (even mid-gate)
-    ENG->>DB: per-step checkpoints committed (fsync)
-    Note over API: restart — lifespan recovery scan
-    DB-->>API: pending gate → awaiting_approval (same token)
-    DB-->>API: stale running steps → interrupted (resumable)
-    UI->>API: POST /v1/runs/{id}/resume
-    API->>ENG: replay checkpoints (no re-execution, no re-charge)
+    Note over ENG,DB: process killed mid-run, even mid-gate
+    ENG->>DB: per-step checkpoints committed with fsync
+    Note over API: restart, lifespan recovery scan
+    API->>DB: startup recovery scan
+    DB-->>API: pending gate becomes awaiting_approval, same token
+    DB-->>API: stale running steps become interrupted, resumable
+    UI->>API: POST resume for the run
+    API->>ENG: replay checkpoints, no re-execution, no re-charge
     ENG->>DB: run only uncommitted steps
-    Note over UI,API: SSE disconnect / reconnect
-    UI->>API: GET .../events with Last-Event-ID: 42
-    API->>DB: events with seq > 42 (exactly-once, ordered)
-    API-->>UI: replay, then live (heartbeat every 15s)
-    Note over ENG,DB: gate token forged / replayed / expired
+    Note over UI,API: SSE disconnect and reconnect
+    UI->>API: GET events with Last-Event-ID 42
+    API->>DB: events with seq greater than 42, exactly-once and ordered
+    API-->>UI: replay, then live, heartbeat every 15s
+    Note over ENG,DB: gate token forged, replayed or expired
     ENG->>DB: attempt audited with payload hash
-    API-->>UI: 409 Conflict — gate stays pending; expired gates auto-reject
+    API-->>UI: 409 Conflict, gate stays pending, expired gates auto-reject
 ```
 
 These paths are covered by tests, not just prose: kill/restart recovery is proven in the backend suite and, end-to-end through the real processes, by `e2e/recovery.spec.ts` (env-gated in CI’s compose job) — the full command map is [`docs/EVIDENCE.md`](docs/EVIDENCE.md).

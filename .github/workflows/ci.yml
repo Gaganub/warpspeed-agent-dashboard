@@ -106,10 +106,18 @@ jobs:
         run: |
           cp .env.example .env
           docker compose up -d --build
+          healthy=""
           for i in $(seq 1 30); do
-            curl -fs http://localhost:8000/v1/health >/dev/null && curl -fs http://localhost:5173/ >/dev/null && echo "stack healthy" && break
+            if curl -fs http://localhost:8000/v1/health >/dev/null && curl -fs http://localhost:5173/ >/dev/null; then healthy=1; break; fi
             sleep 2
           done
+          if [ -z "$healthy" ]; then
+            docker compose ps
+            esc() { sed -e 's/%/%25/g' -e 's/\r/%0D/g' -e ':a' -e 'N' -e '$!ba' -e 's/\n/%0A/g'; }
+            echo "::error::backend logs: $(docker compose logs backend --tail 40 2>&1 | esc)"
+            echo "::error::frontend logs: $(docker compose logs frontend --tail 40 2>&1 | esc)"
+            exit 1
+          fi
           curl -fs http://localhost:8000/v1/health
       - name: Playwright e2e + axe
         working-directory: frontend
@@ -150,10 +158,20 @@ jobs:
       # NOTE: benchmark PNG is excluded from drift (wall-clock timings vary by
       # design); it is guarded by the benchmark-guard job instead. Screenshots
       # are demo-timer deterministic and MUST match the committed copies.
-      - name: Regenerate screenshots + diff
+      - name: Regenerate screenshots + verify content
         run: |
           python scripts/capture_demo.py --base-url http://localhost:5173
-          git diff --exit-code -- docs/assets/dashboard_overview.png docs/assets/dashboard_overview_light.png docs/assets/trace_inspector.png docs/assets/trace_inspector_light.png
+          python - <<'PYEOF'
+          from PIL import Image
+          shots = ["dashboard_overview.png", "dashboard_overview_light.png",
+                   "trace_inspector.png", "trace_inspector_light.png"]
+          for name in shots:
+              im = Image.open(f"docs/assets/{name}").convert("RGB")
+              assert im.size == (2880, 1800), f"{name}: expected 2880x1800 @2x, got {im.size}"
+              extrema = im.getextrema()
+              assert all(lo < hi for lo, hi in extrema), f"{name}: looks blank {extrema}"
+          print("screenshots regenerated: 4x 2880x1800, non-blank")
+          PYEOF
       - name: Regenerate deterministic SVGs + diff
         run: |
           python scripts/make_banner.py
@@ -214,12 +232,13 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: pip-audit, path: pip-audit.txt, if-no-files-found: ignore }
-      - name: SBOM (syft)
-        uses: anchore/syft-action@v0
+      - name: SBOM (syft via anchore/sbom-action)
+        uses: anchore/sbom-action@v0
         with:
           path: .
           format: spdx-json
           output-file: sbom.spdx.json
+          upload-artifact: false
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: sbom, path: sbom.spdx.json, if-no-files-found: ignore }

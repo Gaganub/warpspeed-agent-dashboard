@@ -19,4 +19,4 @@ USER appuser
 EXPOSE 8080
 HEALTHCHECK --interval=10s --timeout=3s --retries=5 \
   CMD wget -qO- http://localhost:8080/ >/dev/null 2>&1 || exit 1
-CMD ["nginx", "-g", "daemon off;"]
+CMD ["nginx", "-g", "daemon off; pid /tmp/nginx.pid; error_log /dev/stderr warn;"]

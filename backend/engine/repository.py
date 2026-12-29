@@ -10,10 +10,12 @@ against (see ADR-0008 consequences).
 
 from __future__ import annotations
 
-from typing import Any, Protocol, runtime_checkable
+from typing import TYPE_CHECKING, Any, Protocol, runtime_checkable
 
 from backend.engine.state_store import Checkpoint, StateStore
-from backend.settings import Settings
+
+if TYPE_CHECKING:
+    from backend.settings import Settings
 
 
 @runtime_checkable
