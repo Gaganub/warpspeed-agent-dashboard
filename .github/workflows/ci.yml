@@ -34,7 +34,7 @@ jobs:
         run: python -m pytest backend/tests/ -q --cov=backend --cov-report=term-missing --cov-report=json:coverage.json --cov-fail-under=90
       - name: Coverage badge (artifact)
         run: python scripts/coverage_badge.py coverage.json docs/assets/coverage.svg
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with: { name: coverage-badge, path: docs/assets/coverage.svg }
       - name: OpenAPI + frontend-types drift check
         run: |
@@ -251,7 +251,7 @@ jobs:
         run: |
           pip install pip-audit
           pip-audit -r backend/requirements.txt | tee pip-audit.txt
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: always()
         with: { name: pip-audit, path: pip-audit.txt, if-no-files-found: ignore }
       - name: SBOM (syft via anchore/sbom-action)
@@ -261,7 +261,7 @@ jobs:
           format: spdx-json
           output-file: sbom.spdx.json
           upload-artifact: false
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: always()
         with: { name: sbom, path: sbom.spdx.json, if-no-files-found: ignore }
 
