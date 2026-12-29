@@ -17,8 +17,8 @@ jobs:
       matrix:
         python-version: ["3.11", "3.12"]
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
         with:
           python-version: ${{ matrix.python-version }}
           cache: pip
@@ -34,7 +34,7 @@ jobs:
         run: python -m pytest backend/tests/ -q --cov=backend --cov-report=term-missing --cov-report=json:coverage.json --cov-fail-under=90
       - name: Coverage badge (artifact)
         run: python scripts/coverage_badge.py coverage.json docs/assets/coverage.svg
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with: { name: coverage-badge, path: docs/assets/coverage.svg }
       - name: OpenAPI + frontend-types drift check
         run: |
@@ -50,8 +50,8 @@ jobs:
       matrix:
         node-version: [20, 22]
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with:
           node-version: ${{ matrix.node-version }}
           cache: npm
@@ -90,8 +90,8 @@ jobs:
       matrix:
         node-version: [20, 22]
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with:
           node-version: ${{ matrix.node-version }}
           cache: npm
@@ -146,10 +146,10 @@ jobs:
     name: Screenshots — regenerate + fail on drift
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
         with: { python-version: "3.11", cache: pip }
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: "20"
           cache: npm
@@ -226,8 +226,8 @@ jobs:
     name: Benchmark guard — median speedup threshold
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
         with: { python-version: "3.11", cache: pip }
       - name: Install (engine deps only)
         run: pip install matplotlib
@@ -238,20 +238,20 @@ jobs:
     name: Security — gitleaks (full history) + pip-audit + SBOM
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with: { fetch-depth: 0 }
       - name: Gitleaks
-        uses: gitleaks/gitleaks-action@v2
+        uses: gitleaks/gitleaks-action@v3
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v7
         with: { python-version: "3.11", cache: pip }
       - name: pip-audit (findings as artifact; see EVIDENCE for burn-down)
         continue-on-error: true
         run: |
           pip install pip-audit
           pip-audit -r backend/requirements.txt | tee pip-audit.txt
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: always()
         with: { name: pip-audit, path: pip-audit.txt, if-no-files-found: ignore }
       - name: SBOM (syft via anchore/sbom-action)
@@ -261,7 +261,7 @@ jobs:
           format: spdx-json
           output-file: sbom.spdx.json
           upload-artifact: false
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: always()
         with: { name: sbom, path: sbom.spdx.json, if-no-files-found: ignore }
 
@@ -269,7 +269,7 @@ jobs:
     name: Link check — README
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Lychee (README)
         # continue-on-error: the GitHub Pages URL only resolves after the
         # first merge-to-main deploy; tracked in docs/EVIDENCE.md.
